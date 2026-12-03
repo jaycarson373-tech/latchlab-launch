@@ -6,6 +6,7 @@ import bs58 from 'bs58';
 import {makeApi} from '../enigma/api.mjs';
 import {sqliteStore} from '../enigma/store.mjs';
 import {units,terms,verifyWallet} from '../enigma/reward.mjs';
+import {rotorOut} from '../enigma/case.mjs';
 
 test('token quantities are exact, activation requires an explicit one-day policy',()=>{
   assert.equal(units('0.00000001',8),1n);assert.throws(()=>units('0.000000001',8));
@@ -27,7 +28,7 @@ test('only an eligible owner wins, concurrent solves reserve one wire, network t
    let {body:g}=await call('run',{publicKey:device});
    const key=g.packets.filter(p=>([...p.bits].reduce((n,b)=>n+Number(b),p.check)%2)===0).sort((a,b)=>a.time.localeCompare(b.time)).map(p=>parseInt(p.bits,2));
    g=(await call('answer',{stage:0,answer:key.join('')})).body;
-   const word=[...g.cipher].map((v,i)=>String.fromCharCode(65+(v.charCodeAt(0)-65-key[i%3]+26)%26)).join('');
+   const word=[...g.cipher].map((v,i)=>rotorOut(v,key[0]+i)).join('');
    g=(await call('answer',{stage:1,answer:word})).body;
    const last=[...word].map((l,i)=>g.rows.find(r=>r.label===l).strip[key[i%3]-1]).join('');
    g=(await call('answer',{stage:2,answer:last})).body;

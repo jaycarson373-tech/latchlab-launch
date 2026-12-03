@@ -24,3 +24,42 @@ table.lattice td,table.lattice th{text-align:right}table.lattice td:first-child,
 .note{font-size:13px!important;color:#5e5948;background:#ddd5c2;padding:8px 10px}
 @media(max-width:1000px){.preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){.how-grid,.preview-grid,.faq-list{grid-template-columns:1fr}.mast nav a:first-child{display:inline}.mast nav a:nth-child(2),.mast nav a:nth-child(4){display:none}}
+.paper-meta span#timer{font-variant-numeric:tabular-nums;color:#94401e}
+.opened{position:absolute;left:50%;top:18px;transform:translateX(-50%);background:#2f6b2a;color:#f2eddf;font:700 13px var(--mono);letter-spacing:.12em;padding:10px 16px;border-radius:3px;box-shadow:0 8px 24px #0006;z-index:2;animation:pop 2.6s ease forwards;white-space:nowrap}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-10px) scale(.9)}12%{opacity:1;transform:translate(-50%,0) scale(1.04)}20%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.opened{animation:none}}
+.folio tbody tr{cursor:pointer;transition:background .15s}.folio tbody tr:hover{background:#ddd5c2}.folio tbody tr.struck td,.folio tbody tr.struck th{text-decoration:line-through;color:#a39a86}
+.folio .ch{cursor:pointer;padding:0 2px;border-radius:50%}.folio .ch.picked{background:var(--accent);color:#231d17;font-weight:700;box-shadow:0 0 0 2px #94401e}
+.tip{font-size:12px!important;color:#7a7060;margin:6px 0 0}
+.result{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.result div{background:#ddd5c2;padding:10px 12px}.result small{display:block;color:#7a7060}.result b{font:700 20px/1.3 var(--mono);letter-spacing:.02em}
+.share{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}.share .ink{display:inline-block}.ink.ghost{background:transparent;color:#25291f;border:1px solid #25291f}.ink.ghost:hover{background:#25291f;color:#f2eddf}
+.fine-dark{font:11px/1.5 var(--mono)!important;color:#7a7060}
+@media(max-width:720px){.result{grid-template-columns:1fr 1fr}.result div:last-child{grid-column:span 2}.result b{font-size:17px}}
+/* WW2 cipher-room theme */
+:root{--type:'Special Elite',ui-monospace,monospace;--stencil:'Stardos Stencil',Georgia,serif}
+.lead h1{font-family:var(--stencil);font-weight:700;letter-spacing:-.03em;line-height:.9}.lead h1 em{font-style:normal}
+.desk h2,#dispatch h2,.prizes h2,.board h2,.preview h2,.faq h2,.history h2{font-family:var(--type);letter-spacing:-.02em}
+.folio h3,.how-grid h3,.preview-grid h3,.dispatch-grid h3,.timeline h3{font-family:var(--type);letter-spacing:-.01em}
+.paper-meta,.stamp,.serial{font-family:var(--type)!important;letter-spacing:.06em}
+.stamp{font-size:14px;border-width:2px;padding:4px 10px}
+.brand{font-family:var(--stencil);font-weight:700;letter-spacing:.02em}
+.folio{background-image:radial-gradient(#0000000a 1px,transparent 1px);background-size:4px 4px}
+#machine{position:absolute;inset:48px 22px 44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2.2vw,22px)}
+.rotors{display:flex;gap:clamp(10px,2vw,18px);background:#0d0e10;padding:10px 16px;border-radius:6px;box-shadow:inset 0 2px 6px #000c,0 1px 0 #ffffff14}
+.rotor{display:flex;flex-direction:column;align-items:center;gap:3px}.rotor b{display:grid;place-items:center;width:clamp(30px,3.6vw,44px);height:clamp(36px,4.2vw,52px);background:linear-gradient(#cfc7ae,#f2ecdb 45%,#cfc7ae);color:#1d1b16;font:700 clamp(18px,2.2vw,26px) var(--type);border-radius:3px;box-shadow:inset 0 0 0 1px #8d8570}
+.notch{width:clamp(30px,3.6vw,44px);height:6px;background:repeating-linear-gradient(90deg,#3a3a33 0 2px,#1b1b17 2px 5px);border-radius:2px}
+.lamps{display:flex;flex-direction:column;align-items:center;gap:clamp(5px,1vw,10px)}.lamp-row{display:flex;gap:clamp(5px,1vw,10px)}
+.lamps i{display:grid;place-items:center;width:clamp(22px,3vw,40px);height:clamp(22px,3vw,40px);border-radius:50%;font:clamp(10px,1.3vw,16px) var(--type);font-style:normal;color:#6c6a5e;background:radial-gradient(circle at 40% 35%,#2c2d2a,#121310);box-shadow:inset 0 0 0 2px #3b3c35,0 2px 3px #0008;transition:color .25s,background .25s,box-shadow .25s}
+.lamps i.on{color:#2a1b05;background:radial-gradient(circle at 40% 35%,#fff3c2,#f6bf47 55%,#b8791d);box-shadow:inset 0 0 0 2px #f8d78a,0 0 18px #f6bf47cc,0 0 42px #f6bf4766}
+.tape{font:clamp(11px,1.2vw,14px) var(--type);letter-spacing:.28em;color:#e8e2d4;background:#e8e2d414;padding:5px 12px;min-height:1.9em;min-width:60%;text-align:right;overflow:hidden;white-space:nowrap;border-top:1px dashed #e8e2d433;border-bottom:1px dashed #e8e2d433}
+.ex-bottom{font-size:8.5px!important;gap:8px;text-align:center}
+.history{border-top:1px solid var(--line);padding:48px 0;scroll-margin-top:24px}.history h2{font-size:clamp(30px,3.6vw,54px);line-height:1.08;margin:16px 0 22px;font-weight:400}
+.timeline{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;position:relative}
+.timeline li{border-top:2px solid #5d5a4a;padding-top:14px;position:relative}.timeline li:before{content:'';position:absolute;top:-7px;left:0;width:12px;height:12px;border-radius:50%;background:var(--dark);border:2px solid var(--accent)}
+.timeline li:last-child{border-top-color:var(--accent)}.timeline li:last-child:before{background:var(--accent)}
+.timeline b{font:700 30px var(--stencil);color:var(--accent)}.timeline h3{font-size:22px;margin:6px 0 8px;font-weight:400}.timeline p{color:var(--muted);margin:0;line-height:1.6;font-size:15px}
+.ciphertext{display:flex;gap:clamp(8px,1.6vw,16px);font:inherit;margin:16px 0;flex-wrap:wrap}.ciphertext span{display:flex;flex-direction:column;align-items:center;background:#25291f;color:#f2eddf;padding:8px 10px 6px;border-radius:3px;min-width:46px}.ciphertext b{font:700 30px var(--type)}.ciphertext small{font:600 11px var(--mono);color:var(--accent)}
+table.wiring{table-layout:fixed;font-size:12px}table.wiring th{width:38px;font-size:10px}table.wiring td{text-align:center;padding:5px 0;border-left:1px solid #d5ccb8;cursor:pointer}table.wiring tr:first-child td{color:#7a7060}table.wiring tr:last-child td{font-weight:700}table.wiring td.picked{background:var(--accent);color:#231d17}
+.folio table.wiring tbody tr{cursor:default}.folio table.wiring tbody tr:hover{background:transparent}
+@media(max-width:1000px){.timeline{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.timeline{grid-template-columns:1fr}#machine{inset:40px 10px 40px}.exhibit{height:300px}table.wiring{font-size:10px}table.wiring th{width:26px}.ciphertext span{min-width:40px;padding:6px 7px}.ciphertext b{font-size:24px}}

@@ -74,18 +74,19 @@ export function makeApi(store, payments=chain, policy=terms) {
     const save=async()=>{if(!await store.write(k,r,row.version))later();row=await store.read(k);};
     // Every player gets their own dossier, so answers cannot be passed around. Runs from the
     // shared-dossier era keep a finished letter, or restart on a fresh personal dossier.
+    if(r.puzzle&&!r.puzzle.v&&!r.puzzle.legacy&&r.stage<LOCKS){Object.assign(r,{puzzle:makeCase(),stage:0,attempt:0,misses:[0,0,0,0],started:Date.now()});await save();}
     if(!r.puzzle){if(r.stage>=3){r.stage=LOCKS;r.puzzle={...i.value.puzzle,legacy:true};}else{Object.assign(r,{puzzle:makeCase(),stage:0,attempt:0,started:Date.now()});}await save();}
     const c=r.puzzle;
     const view=()=>({...(c.legacy?{id:c.id,stage:r.stage,packets:c.packets,envelope:r.envelope}:visible({...c,envelope:r.envelope},r.stage)),day:r.day,newDay:r.stage===LOCKS&&r.day<day,upgrade:r.issue.endsWith('-practice')&&!!policy(day),
       first:r.stage===LOCKS&&i.value.first===k,reward:publicPrize(i.value),claimedByYou:i.value.claim?.run===k,
-      ...(r.solveMs?{solveMs:r.solveMs}:{}),tag:hash(k).slice(0,6).toUpperCase(),...(r.stage<LOCKS&&r.attempt>=3?{waitMs:Math.max(0,cooldown(r.attempt)-(Date.now()-r.last))}:{})});
+      ...(r.solveMs?{solveMs:r.solveMs}:{}),...(r.started?{startedAt:r.started}:{}),misses:r.misses||[0,0,0,0],tag:hash(k).slice(0,6).toUpperCase(),...(r.stage<LOCKS&&r.attempt>=3?{waitMs:Math.max(0,cooldown(r.attempt)-(Date.now()-r.last))}:{})});
     if(path==='run'&&['GET','POST'].includes(method))return view();
     if(path==='answer'&&method==='POST'){
       const stage=r.stage;if(stage===LOCKS||input?.stage!==stage)fail(409,'This lock has moved. Reload the case.');
       if(typeof input.answer!=='string'||input.answer.length>64)fail(400,'Enter a short answer.');
       const wait=cooldown(r.attempt)-(Date.now()-r.last);
       if(wait>0)fail(429,'Too many misses. The dial unlocks in '+Math.ceil(wait/1000)+' seconds.');
-      r.last=Date.now();if(!fits(c,stage,input.answer)){r.attempt++;await save();fail(422,'Lock held. Check the evidence and try again.');}
+      r.last=Date.now();if(!fits(c,stage,input.answer)){r.attempt++;r.misses=r.misses||[0,0,0,0];r.misses[stage]++;await save();fail(422,'Lock held. Check the evidence and try again.');}
       r.stage++;r.attempt=0;
       if(r.stage===LOCKS){
         r.solveMs=Date.now()-(r.started||Date.now());

@@ -173,6 +173,7 @@ export function createScene(container, onNavigate) {
     opened = false,
     running = false,
     targetRotation = 0,
+    spinUntil = 0,
     last = 0;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const observer = new ResizeObserver(() => {
@@ -201,7 +202,7 @@ export function createScene(container, onNavigate) {
     root.rotation.y = T.MathUtils.damp(root.rotation.y, targetRotation, 5, dt);
     if (!reduced) {
       root.position.y = Math.sin(time * 0.001) * 0.05;
-      dial.rotation.z += dt * (running ? 2 : 0.08);
+      dial.rotation.z += dt * (running ? 2 : 0.08) + (time < spinUntil ? dt * 14 * ((spinUntil - time) / 1400) : 0);
     }
     renderer.render(scene, camera);
   });
@@ -223,6 +224,9 @@ export function createScene(container, onNavigate) {
       opened = isOpen;
       running = isRunning;
       targetRotation = index * 0.08;
+    },
+    spin() {
+      spinUntil = performance.now() + 1400;
     },
     dispose() {
       texture.dispose();

@@ -1,6 +1,6 @@
 # Enigma
 
-[Play on Latchlab](https://latchlab-launch.vercel.app). A daily four-lock cipher hunt. Data parity reconstructs a dial code, the dial reverses a rotor transcript, the rotor word orders a paper-strip extraction, and the dial digits decrypt an eight-bit Learning With Errors message (the lattice problem behind ML-KEM, FIPS 203) by hand. Each successful player receives a letter encrypted to their browser.
+[Play on Latchlab](https://latchlab-launch.vercel.app). A daily four-lock cipher hunt with a WW2 cipher-room look. Seven radio packets hide three real ones by parity, giving a three-digit dial. The dial drives a real Enigma Rotor I (1930 wiring) that steps one notch per letter, revealing one of 210 words. The word orders an M-138 style strip extraction with three decoy strips. Finally the dial decrypts a twelve-bit Learning With Errors message (the lattice problem behind ML-KEM, FIPS 203) by hand. Each successful player receives a letter encrypted to their browser.
 
 - Every run gets its own dossier, so answers cannot be shared. The first-solver and claim rules still apply per edition.
 - Each puzzle shows a fair-play seal (SHA-256 of its four answers) when it opens. After the last lock the salt and answers are revealed and the browser checks the seal.
