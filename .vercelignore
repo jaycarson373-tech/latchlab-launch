@@ -1,0 +1,9 @@
+node_modules
+.git
+.env*
+state
+dist
+outputs
+test-results
+playwright-report
+.DS_Store

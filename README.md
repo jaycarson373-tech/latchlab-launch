@@ -1,27 +1,28 @@
-# Enigma · The Last Transmission
+# Enigma
 
-A free daily cipher hunt. The first solver recorded by the game earns the operator stamp. Every successful solver receives an encrypted letter.
+[Play on Latchlab](https://latchlab-launch.vercel.app). A daily three-stage cipher hunt. Data parity reconstructs a dial code, the dial reverses a rotor transcript, and the rotor word orders a paper-strip extraction. Each successful player receives a letter encrypted to their browser. Google Quantum AI and NIST field notes explain the real research behind the theme.
 
-Requires Node 24. Run npm ci, npm test, npm run build and npm start, then open http://127.0.0.1:4481. npm run dev also builds and serves the complete game. For the browser check, start an independent server with PORT=4482 and ENIGMA_DB pointing to a disposable file, then run npm run test:e2e with Google Chrome installed. Do not run automated solves on the player database.
+## Hosting
 
-## Provenance and production boundaries
+The existing latchlab-launch Vercel project hosts the Vite frontend and Node API. A private Vercel Blob store contains the daily dossier, hashed session identifiers and claim journal. Conditional writes elect one claimant. The local Node 24 server uses SQLite with the same API and compare-and-swap operations. For local play run `npm ci && npm run dev`. Run `npm test` for puzzle, persistence and claim tests. For browser QA start an isolated server on port 4482 and run `npm run test:e2e` with Chrome installed.
 
-Derived from jaycarson373-tech/latchlab-launch at 0595748. The Three.js safe, hinged door, combination dial, and binary/Caesar solving primitives survive from that game. The new game has a different daily case, backend, interface, film and mechanic for delivering letters. The old AI player and old scoring interface are outside the new entrypoint. No visitor API keys, transfers or approvals. The previous Enigma launchpad is unrelated and untouched.
+## Open a prize edition
 
-Five hand-punched packets encode three ordered dial digits. The rotor repeats those shifts to recover a five-letter key. The key and dial then index the cut strips. Decoys fail a visible classical parity check. There are no hidden instructions for AI agents. The code does not measure quantum activity, use post-quantum encryption, or prevent assisted solves.
+Set these server-side production variables in **Vercel → latchlab-launch → Settings → Environment Variables**, then redeploy. Only enable the chosen date once treasury funding is confirmed. A practice session and a prize session use separate dossiers.
 
-Daily editions change at UTC midnight for new runs. Unfinished runs stay pinned. Completed players can request the new edition the next day. One SQLite database and an atomic transaction decide each edition's first finish. Progress resumes using a random HttpOnly, SameSite session cookie. The browser generates a non-exportable RSA-OAEP decryption key in IndexedDB. Only the public key is registered. The server creates the letter and encrypts it to that key; the recipient does not sign. The operator knows the plaintext. The browser key is independent from a Zcash wallet. Losing site storage loses access. This is a practice race, without Sybil resistance.
+| Variable | Value |
+| --- | --- |
+| ENIGMA_REWARD_DATE | Single funded day in YYYY-MM-DD, UTC |
+| ENIGMA_PRIZE_ZEC | Exact ZEC prize in decimal units, up to 8 decimal places |
+| ENIGMA_GATE_MINT | Qualifying token’s Solana mainnet mint |
+| ENIGMA_MIN_BALANCE | Minimum holding, in human-readable token units |
+| ENIGMA_HOLD_POLICY | at-claim. The service verifies the finalized balance when processing the claim. A duration-based gate needs a separately verified balance history. |
+| SOLANA_RPC_URL | Server-side mainnet endpoint with transaction history support |
+| ENIGMA_TREASURY_SECRET | Dedicated Solana treasury keypair in base58 or Solana CLI JSON array form. Mark Sensitive in Vercel. |
+| CRON_SECRET | Optional random secret used by Vercel to authenticate its reconciliation schedule |
 
-## Zcash handoff
+The treasury’s associated token account must hold bridged ZEC under mint `A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS` and the signer needs SOL for the network fee and possible recipient token account creation. NEAR Intents lists this Solana asset in its [1Click token registry](https://1click.chaindefuser.com/v0/tokens). Solana transfers are publicly visible.
 
-The active prize pool is zero. No one is asked for an address in the practice game. For a real prize, first designate the competition, eligibility asset, threshold, start/end heights, payout amount and deadline. Pre-fund a dedicated shielded wallet, reconcile a confirmed receipt, and reserve sufficient ZEC and fees before advertising a bounty. Keep the signing wallet outside the web server. Bind a shielded recipient to the claimant before final submission. Mere possession of a public address proves neither ownership nor holding duration. For a transparent eligibility asset, reconstruct finalized balance changes across the entire interval and handle gaps/reorgs. A shielded balance requires a separate, privacy-reviewed proof; do not ask for a seed or spending key. Record the first eligible claim and an idempotent payout job atomically; track pending, confirmed and recovery states. Shielded memos can carry private clues. A public NFT alone cannot conceal its metadata. No payment, NFT or holdings verifier is connected.
+The first player to finish and successfully prove ownership and eligibility wins. The browser signs only a case-bound, expiring message. The backend sums the wallet’s token accounts, builds a checked SPL transfer, simulates it, and commits the signed bytes and winner to private storage before broadcast. Repeat delivery attempts use exactly those bytes. The public receipt appears after finalization. Pending transfers reconcile every five minutes and on request. A finalized error or expired blockhash without a verified receipt leaves the winner reserved for operator review. Inspect the stored signature through an archival RPC before considering a manual replacement. Keep the reward date configured until all claims settle.
 
-## Operation
-
-For public hosting use HTTPS, COOKIE_SECURE=1, a writable persistent volume for ENIGMA_DB, backups, and one instance. The Dockerfile packages a Node API plus static files. A static-only Vercel or Pages import will not run the API. Before a public financial competition, add sponsored-round accounting, per-origin/IP admission limits, storage retention, and independent review. The existing retry cooldown is per run only.
-
-## Film & art
-
-The 18-second, 1280×720 H.264/AAC teaser is public/transmission.mp4. Its four shots are the carrier, perforated packets, a milled rotor, and the case title. Original procedural artwork and synthesized audio, with optional playback. scripts/trailer.py regenerates it with Pillow, NumPy and FFmpeg. No solution to the daily edition appears in the trailer.
-
-Interaction references reviewed: https://21st.dev/community/components and https://reactbits.dev/text-animations/decrypted-text. The app keeps evidence readable and uses the physical dial for transitions. No external component code or reference artwork imported. Research Dispatches link directly to Google Quantum AI and NIST, and the private delivery note links to the Zcash wallet guide.
+The treasury funds each day explicitly. No continuous-holding guarantee, native shielded payout or quantum computer is involved. Do not publish raw session records, signed pending bytes, the treasury key or private storage credentials.

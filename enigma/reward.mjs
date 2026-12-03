@@ -1,0 +1,87 @@
+import {createPublicKey, verify} from 'node:crypto';
+import bs58 from 'bs58';
+import {Connection, Keypair, PublicKey, Transaction, VersionedTransaction} from '@solana/web3.js';
+import {TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, getAssociatedTokenAddressSync, getMint, getAccount,
+  createAssociatedTokenAccountIdempotentInstruction, createTransferCheckedInstruction} from '@solana/spl-token';
+
+export const ZEC = new PublicKey('A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS');
+const genesis='5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
+export function units(text, decimals) {
+  if (!/^\d+(\.\d+)?$/.test(text) || (text.split('.')[1]||'').length>decimals) throw Error('Invalid token amount');
+  const [whole,part='']=text.split('.');
+  return BigInt(whole+part.padEnd(decimals,'0'));
+}
+export function verifyWallet(wallet, message, signature) {
+  try {
+    const key=new PublicKey(wallet);
+    if (!PublicKey.isOnCurve(key.toBytes())) return false;
+    const der=Buffer.concat([Buffer.from('302a300506032b6570032100','hex'),key.toBuffer()]);
+    return verify(null,Buffer.from(message),createPublicKey({key:der,format:'der',type:'spki'}),bs58.decode(signature));
+  } catch {return false;}
+}
+// A funded edition is an explicit one-day commitment. Empty configuration runs the public practice edition.
+export function terms(day, env=process.env) {
+  if (env.ENIGMA_REWARD_DATE!==day || !env.ENIGMA_GATE_MINT || !env.ENIGMA_MIN_BALANCE ||
+      !env.ENIGMA_PRIZE_ZEC || !env.ENIGMA_TREASURY_SECRET || !env.SOLANA_RPC_URL ||
+      env.ENIGMA_HOLD_POLICY!=='at-claim') return null;
+  const mint=new PublicKey(env.ENIGMA_GATE_MINT).toBase58();
+  if (units(env.ENIGMA_PRIZE_ZEC,8)<=0n || !/^\d+(\.\d+)?$/.test(env.ENIGMA_MIN_BALANCE) || !/[1-9]/.test(env.ENIGMA_MIN_BALANCE)) throw Error('Invalid reward terms');
+  return {day,mint,minimum:env.ENIGMA_MIN_BALANCE,amount:env.ENIGMA_PRIZE_ZEC,policy:'at-claim'};
+}
+function treasury(){
+  const secret=process.env.ENIGMA_TREASURY_SECRET.trim();
+  return Keypair.fromSecretKey(secret.startsWith('[')?Uint8Array.from(JSON.parse(secret)):bs58.decode(secret));
+}
+async function rpc() {
+  const c=new Connection(process.env.SOLANA_RPC_URL,'finalized');
+  if(await c.getGenesisHash()!==genesis)throw Error('Unexpected network');
+  return c;
+}
+export const chain = {
+  async ready(t) {
+    const c=await rpc(), signer=treasury(), gate=new PublicKey(t.mint);
+    const info=await c.getAccountInfo(gate);
+    if(!info||![TOKEN_PROGRAM_ID,TOKEN_2022_PROGRAM_ID].some(p=>p.equals(info.owner)))throw Error('Invalid qualifying mint');
+    const [gateMint,zec,account,sol,rent]=await Promise.all([
+      getMint(c,gate,'finalized',info.owner),getMint(c,ZEC,'finalized',TOKEN_PROGRAM_ID),
+      getAccount(c,getAssociatedTokenAddressSync(ZEC,signer.publicKey),'finalized'),
+      c.getBalance(signer.publicKey,'finalized'),c.getMinimumBalanceForRentExemption(165)
+    ]);
+    if(zec.decimals!==8||units(t.minimum,gateMint.decimals)<=0n||account.amount<units(t.amount,8)||sol<rent+5000)
+      throw Error('Treasury or gate is unready');
+  },
+  async prepare(t,wallet) {
+    const c=await rpc(), owner=new PublicKey(wallet), signer=treasury(), gate=new PublicKey(t.mint);
+    if (owner.equals(signer.publicKey)) throw Error('Treasury cannot claim');
+    const gateInfo=await c.getAccountInfo(gate);
+    if(!gateInfo||![TOKEN_PROGRAM_ID,TOKEN_2022_PROGRAM_ID].some(p=>p.equals(gateInfo?.owner)))throw Error('Unsupported gate mint');
+    const gateMint=await getMint(c,gate,'finalized',gateInfo.owner);
+    const owned=await c.getParsedTokenAccountsByOwner(owner,{mint:gate},'finalized');
+    const balance=owned.value.reduce((sum,{account})=>sum+BigInt(account.data.parsed.info.tokenAmount.amount),0n);
+    if(balance<units(t.minimum,gateMint.decimals))return {eligible:false};
+    const token=await getMint(c,ZEC,'finalized',TOKEN_PROGRAM_ID), amount=units(t.amount,8);
+    if(token.decimals!==8)throw Error('Unexpected ZEC mint decimals');
+    const source=getAssociatedTokenAddressSync(ZEC,signer.publicKey), dest=getAssociatedTokenAddressSync(ZEC,owner);
+    if((await getAccount(c,source)).amount<amount)throw Error('Prize funding unavailable');
+    const latest=await c.getLatestBlockhash('finalized');
+    const tx=new Transaction({feePayer:signer.publicKey,...latest}).add(
+      createAssociatedTokenAccountIdempotentInstruction(signer.publicKey,dest,owner,ZEC),
+      createTransferCheckedInstruction(source,ZEC,dest,signer.publicKey,amount,8)
+    );
+    tx.sign(signer);
+    const simulation=await c.simulateTransaction(VersionedTransaction.deserialize(tx.serialize()),{sigVerify:true,commitment:'confirmed'});
+    if(simulation.value.err)throw Error('Treasury simulation failed');
+    return {eligible:true,wire:tx.serialize().toString('base64'),sig:bs58.encode(tx.signature),lastHeight:latest.lastValidBlockHeight};
+  },
+  async settle(claim) {
+    const c=await rpc();
+    const status=(await c.getSignatureStatuses([claim.sig],{searchTransactionHistory:true})).value[0];
+    if(status?.err)return 'review';
+    if(status?.confirmationStatus==='finalized')return 'paid';
+    if(status)return 'pending';
+    if(await c.getBlockHeight('finalized')>claim.lastHeight)return 'review';
+    // Identical signed bytes on every retry. A timeout cannot create a second payment.
+    await c.sendRawTransaction(Buffer.from(claim.wire,'base64'),{skipPreflight:false,maxRetries:3});
+    return 'pending';
+  }
+};

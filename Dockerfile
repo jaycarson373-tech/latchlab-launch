@@ -9,6 +9,7 @@ RUN npm run build
 FROM node:24-bookworm-slim
 WORKDIR /app
 COPY --from=build /app/dist dist
+COPY --from=build /app/node_modules node_modules
 COPY enigma enigma
 COPY src/engine.js src/engine.js
 COPY package.json .

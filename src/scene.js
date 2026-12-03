@@ -18,10 +18,10 @@ export function createScene(container, onNavigate) {
   scene.add(light);
   const root = new T.Group();
   scene.add(root);
-  const accent = new T.MeshStandardMaterial({color:0xb6613b,metalness:0.36,roughness:0.37});
+  const accent = new T.MeshStandardMaterial({color:0xc79b40,metalness:0.36,roughness:0.37});
   const white = new T.MeshStandardMaterial({color:0xccc8af,metalness:0.4,roughness:0.33});
-  const dark = new T.MeshStandardMaterial({color:0x2b2d24,metalness:0.32,roughness:0.44});
-  const gray = new T.MeshStandardMaterial({color:0x697365,metalness:0.34,roughness:0.43});
+  const dark = new T.MeshStandardMaterial({color:0x21252d,metalness:0.32,roughness:0.44});
+  const gray = new T.MeshStandardMaterial({color:0x454e59,metalness:0.34,roughness:0.43});
   function mesh(geo, mat, parent, x = 0, y = 0, z = 0) {
     const m = new T.Mesh(geo, mat);
     m.position.set(x, y, z);
@@ -153,7 +153,7 @@ export function createScene(container, onNavigate) {
   // Engraved maker's plate and milled vents on the case side.
   const tag=document.createElement('canvas');tag.width=840;tag.height=270;const ctx=tag.getContext('2d');
   ctx.fillStyle='#d7cfb8';ctx.fillRect(0,0,840,270);ctx.fillStyle='#252820';
-  ctx.font='bold 100px monospace';ctx.fillText('ENIGMA',65,128);ctx.font='40px monospace';ctx.fillText('FIELD RECEIVER  /  MK.I',65,210);
+  ctx.font='bold 100px monospace';ctx.fillText('ENIGMA',65,128);ctx.font='40px monospace';ctx.fillText('ZEC SIGNAL  /  MK.I',65,210);
   const texture=new T.CanvasTexture(tag);texture.colorSpace=T.SRGBColorSpace;
   const plate=new T.Mesh(new T.PlaneGeometry(1.16,.37),new T.MeshBasicMaterial({map:texture}));plate.rotation.y=Math.PI/2;plate.position.set(1.51,.66,-.12);root.add(plate);
   for(let n=0;n<7;n++)mesh(new T.BoxGeometry(.035,.045,1.13),dark,root,1.51,.12-n*.105,-.12);
@@ -169,7 +169,7 @@ export function createScene(container, onNavigate) {
     -2.4,
     0,
   );
-  let targetColor = new T.Color(0xd06d48),
+  let targetColor = new T.Color(0xe9b44d),
     opened = false,
     running = false,
     targetRotation = 0,
@@ -219,7 +219,7 @@ export function createScene(container, onNavigate) {
   });
   return {
     update(index, isOpen, isRunning) {
-      targetColor.set(isOpen ? 0xb0bc80 : 0xd06d48);
+      targetColor.set(isOpen ? 0xb0bc80 : 0xe9b44d);
       opened = isOpen;
       running = isRunning;
       targetRotation = index * 0.08;
