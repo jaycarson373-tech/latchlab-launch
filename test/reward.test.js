@@ -57,3 +57,15 @@ test('several prize days can be scheduled, each with its own amount',async()=>{
   const full={...env,ENIGMA_GATE_MINT:'A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS',ENIGMA_TREASURY_SECRET:'x',SOLANA_RPC_URL:'http://x'};
   assert.equal(terms('2026-12-07',full).amount,'0.25');assert.equal(terms('2026-12-08',full),null);assert.equal(terms('2026-12-06',full).minimum,'2500000');
 });
+
+test('an unfunded prize day falls back to practice instead of breaking the site',async()=>{
+ const db=new DatabaseSync(':memory:'),store=sqliteStore(db);let funded=false;
+ const policy=day=>({day,amount:'0.1',minimum:'2500000',mint:'m',policy:'continuous',holdSeconds:1800});
+ const api=makeApi(store,{async ready(){if(!funded)throw Error('Treasury or gate is unready');}},policy);
+ const r1=await api({path:'reward',method:'GET',headers:{},input:{}});
+ assert.equal(r1.status,200);assert.equal(r1.body.mode,'practice');assert.equal(r1.body.prizePending,true);
+ const device=generateKeyPairSync('rsa',{modulusLength:2048}).publicKey.export({format:'jwk'});
+ const run=await api({path:'run',method:'POST',headers:{host:'t','content-type':'application/json'},input:{publicKey:device}});
+ assert.equal(run.status,200);assert.equal(run.body.upgrade,false);
+ db.close();
+});

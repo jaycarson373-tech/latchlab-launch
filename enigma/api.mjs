@@ -19,10 +19,18 @@ export const FLOORS=[10000,25000,12000,60000];
 const floorsFrom=env=>env.ENIGMA_TIME_FLOORS==='0'?[0,0,0,0]:FLOORS;
 export function makeApi(store, payments=chain, policy=terms, options={}) {
   const floors=options.floors||floorsFrom(process.env),hardFloor=options.hardFloor??(floors[3]?120000:0);
+  // A prize day only opens once the treasury, gate mint and history service pass their checks.
+  // Until then everyone keeps playing the practice edition (rechecked at most once a minute).
+  let unready={day:null,until:0};
   async function issue(day) {
-    const t=policy(day), key=issueKey(day,!!t);
+    let t=policy(day), key=issueKey(day,!!t);
     let row=await store.read(key);
-    if(!row){if(t)await payments.ready(t);await store.write(key,{terms:t,first:null,claim:null},null);row=await store.read(key);}
+    if(!row&&t){
+      let ok=!(unready.day===day&&Date.now()<unready.until);
+      if(ok)try{await payments.ready(t);}catch{ok=false;unready={day,until:Date.now()+60000};}
+      if(!ok){t=null;key=issueKey(day,false);row=await store.read(key);}
+    }
+    if(!row){await store.write(key,{terms:t,first:null,claim:null},null);row=await store.read(key);}
     if(!row)throw Error('Case file missing');
     return {key,...row};
   }
@@ -32,7 +40,7 @@ export function makeApi(store, payments=chain, policy=terms, options={}) {
     const amount=process.env.ENIGMA_PRIZE_ZEC?.trim(),valid=/^\d+(?:\.\d{1,8})?$/.test(amount||'')&&/[1-9]/.test(amount);
     // Next scheduled prize day, or an announced amount with no date yet.
     const plannedPrizeZec=t?null:ahead[0]?.amount||(!days.size&&valid?amount:null);
-    return {plannedPrizeZec,plannedDate:t?null:ahead[0]?.day||null,upcoming:ahead.slice(0,7),eligibility:holdingRule,mode:t?'prize':'practice',terms:t,status:c?.status|| (t?(t.day<today()?'closed':'open'):'practice'),
+    return {prizePending:!t&&!!policy(today()),plannedPrizeZec,plannedDate:t?null:ahead[0]?.day||null,upcoming:ahead.slice(0,7),eligibility:holdingRule,mode:t?'prize':'practice',terms:t,status:c?.status|| (t?(t.day<today()?'closed':'open'):'practice'),
       mint:t?.mint||gateMint(),closesAt:closesAt(),
       ...(c?.status==='paid'?{signature:c.sig}:{})};
   }
@@ -72,7 +80,8 @@ export function makeApi(store, payments=chain, policy=terms, options={}) {
     }
     const token=(headers.cookie||'').match(/(?:^|; *)enigma_run=([0-9a-f]{64})(?:;|$)/)?.[1];
     let k=token?'runs/'+hash(token):null, row=k?await store.read(k):null;
-    if(path==='next'&&method==='POST'){if(!row||!(row.value.stage===LOCKS&&row.value.day<day||row.value.issue.endsWith('-practice')&&policy(day)))fail(409,'The next edition opens at midnight UTC.');path='run';row=null;}
+    const prizeLive=async()=>!!policy(day)&&!!(await store.read(issueKey(day,true)));
+    if(path==='next'&&method==='POST'){if(!row||!(row.value.stage===LOCKS&&row.value.day<day||row.value.issue.endsWith('-practice')&&await prizeLive()))fail(409,'The next edition opens at midnight UTC.');path='run';row=null;}
     if(path==='run'&&method==='POST'&&!row){
       let publicKey;try{const j=input?.publicKey;if(j.kty!=='RSA'||j.e!=='AQAB'||!/^[A-Za-z0-9_-]{342}$/.test(j.n))throw Error();publicKey={kty:'RSA',e:j.e,n:j.n};if(createPublicKey({key:publicKey,format:'jwk'}).asymmetricKeyDetails.modulusLength!==2048)throw Error();}catch{fail(400,'A device public key is required.');}
       const i=await issue(day),session=id();k='runs/'+hash(session);
@@ -87,9 +96,9 @@ export function makeApi(store, payments=chain, policy=terms, options={}) {
     // shared-dossier era keep a finished letter, or restart on a fresh personal dossier.
     if(r.puzzle&&!r.puzzle.v&&!r.puzzle.legacy&&r.stage<LOCKS){Object.assign(r,{puzzle:makeCase(),stage:0,attempt:0,misses:[0,0,0,0],started:Date.now()});await save();}
     if(!r.puzzle){if(r.stage>=3){r.stage=LOCKS;r.puzzle={...i.value.puzzle,legacy:true};}else{Object.assign(r,{puzzle:makeCase(),stage:0,attempt:0,started:Date.now()});}await save();}
-    const c=r.puzzle;
+    const c=r.puzzle,live=r.issue.endsWith('-practice')&&await prizeLive();
     if(r.stage===LOCKS&&!c.legacy&&!r.hard){r.hard=makeHard(c.word);await save();}
-    const view=()=>({...(c.legacy?{id:c.id,stage:r.stage,packets:c.packets,envelope:r.envelope}:visible({...c,envelope:r.envelope},r.stage)),day:r.day,newDay:r.stage===LOCKS&&r.day<day,upgrade:r.issue.endsWith('-practice')&&!!policy(day),
+    const view=()=>({...(c.legacy?{id:c.id,stage:r.stage,packets:c.packets,envelope:r.envelope}:visible({...c,envelope:r.envelope},r.stage)),day:r.day,newDay:r.stage===LOCKS&&r.day<day,upgrade:live,
       first:r.stage===LOCKS&&i.value.first===k,reward:publicPrize(i.value),claimedByYou:i.value.claim?.run===k,
       ...(r.solveMs?{solveMs:r.solveMs}:{}),...(r.started?{startedAt:r.started}:{}),misses:r.misses||[0,0,0,0],flagged:!!r.flagged,...(r.hard?{hard:{...hardView(r.hard),solved:!!r.hardMs,...(r.hardMs?{ms:r.hardMs,flagged:!!r.hardFlagged,word:r.hard.word}:{})}}:{}),tag:hash(k).slice(0,6).toUpperCase(),...(r.stage<LOCKS&&r.attempt>=3?{waitMs:Math.max(0,cooldown(r.attempt)-(Date.now()-r.last))}:{})});
     if(path==='run'&&['GET','POST'].includes(method))return view();

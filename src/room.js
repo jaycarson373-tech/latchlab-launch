@@ -94,6 +94,7 @@ async function request(path,data){if(pending)return;pending=true;const btn=panel
  try{const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const next=await res.json();if(!res.ok){report(next.error);return}game=next;paint();const focus=$('#answer')||panel.querySelector('h3');if(focus){focus.tabIndex=focus.tagName==='INPUT'?0:-1;focus.focus({preventScroll:true})}}
  catch{report('Connection lost. Reload the page. Your solved locks are saved.')}finally{pending=false;if(btn)btn.disabled=false}}
 async function begin(){if(game.stage<0){try{const publicKey=await receiver();await request('/api/run',{publicKey})}catch{report('This browser is blocking storage. Allow site data (or leave private mode) and reload.')}}}
+$('#ca-copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#ca-text').textContent.trim());$('#ca-copy').textContent='Copied ✓';setTimeout(()=>$('#ca-copy').textContent='Copy',1800)}catch{$('#ca-copy').textContent='Select it ↑'}};
 document.querySelectorAll('.enter').forEach(b=>b.onclick=async()=>{await begin();$('#casefile').scrollIntoView()});
 paint();
 fetch('/api/reward').then(r=>{if(!r.ok)throw Error();return r.json()}).then(showPrize).catch(()=>showPrize(null));

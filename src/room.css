@@ -75,3 +75,5 @@ table.wiring{table-layout:fixed;font-size:12px}table.wiring th{width:38px;font-s
 table.offsets td,table.offsets th{text-align:center}.hard table.wiring{margin:10px 0}
 #hard-entry label{font-size:13px;font-weight:700}#hard-entry>div{display:flex;gap:7px;margin-top:5px}
 @media(max-width:720px){.winners,.boards,.board{grid-template-columns:1fr;gap:16px}#winner-list li{grid-template-columns:1fr auto}#winner-list li span{grid-column:1/-1;order:3}.mast nav a.x-link{display:grid!important}}
+
+.ca{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin-top:16px;padding:10px 12px;border:1px solid var(--line);background:#1b1d22;max-width:560px}.ca-label{font:700 10px var(--mono);letter-spacing:.12em;color:var(--accent)}.ca code{font:12.5px var(--mono);color:var(--paper);overflow-wrap:anywhere;flex:1 1 260px;min-width:0;user-select:all}.ca button{font:700 12px var(--mono);background:var(--accent);color:#231d17;padding:6px 10px;border-radius:3px}.ca a{font:12px var(--mono);color:var(--accent)}
