@@ -88,7 +88,7 @@ export function makeApi(store, payments=chain, policy=terms) {
         r.solveMs=Date.now()-(r.started||Date.now());
         if(!i.value.first){const changed=await store.write(r.issue,{...i.value,first:k},i.version);
           i.value=(await store.read(r.issue)).value;if(!changed&&!i.value.first)later();}
-        const letter=(i.value.first===k?'First operator through. ':'Message recovered. ')+'The receiver is buried below the east stairs. Bring the log marked '+randomBytes(5).toString('hex').toUpperCase()+'.';
+        const letter=(i.value.first===k?'First operator through today. ':'')+'Puzzle '+c.id+' is cracked. This note was encrypted so only this browser could read it.';
         r.envelope=publicEncrypt({key:createPublicKey({key:r.publicKey,format:'jwk'}),padding:constants.RSA_PKCS1_OAEP_PADDING,oaepHash:'sha256'},Buffer.from(letter)).toString('base64');
       }
       await save();

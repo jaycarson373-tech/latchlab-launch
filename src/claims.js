@@ -2,9 +2,10 @@ import bs58 from 'bs58';
 const el=s=>document.querySelector(s);
 export function showPrize(reward){
   const terms=reward?.terms, paid=reward?.status==='paid';
-  el('#round-status').textContent=terms?(terms.amount+' ZEC / '+reward.status.toUpperCase()):reward?'PRACTICE EDITION':'STATUS OFFLINE';
-  el('#edition').textContent=terms?terms.amount+' ZEC · '+reward.status.toUpperCase():reward?'PRACTICE EDITION':'Prize status unavailable';
-  el('#prize-terms').textContent=terms?'Hold at least 2,500,000 ENIGMA for the 30 minutes leading up to your claim. A dip below that balance restarts the clock. Claims close at 00:00 UTC after '+terms.day+'.':reward?'Today’s case is open for practice. Crack it to recover a private dispatch. Funded editions require 2,500,000 ENIGMA held continuously for 30 minutes before claiming.':'Try again in a moment.';
+  const word={open:'OPEN',pending:'BEING PAID',paid:'WON',review:'CLAIMED',closed:'CLOSED'}[reward?.status]||'';
+  el('#round-status').textContent=terms?'TODAY: '+terms.amount+' ZEC PRIZE · '+word:reward?'TODAY: PRACTICE ROUND':'CHECKING TODAY…';
+  el('#edition').textContent=terms?terms.amount+' ZEC · '+word:reward?'NO PRIZE TODAY · PRACTICE ROUND':'Prize status unavailable';
+  el('#prize-terms').textContent=terms?({open:'Up for grabs. The first verified claim today wins '+terms.amount+' ZEC.',pending:'Someone has claimed it. The payout is confirming on Solana.',paid:'Today’s prize has been won and paid.',review:'Today’s prize has been claimed.',closed:'This prize closed without a winner.'}[reward.status]||''):reward?'You can still play for fun and the leaderboard. On prize days, the ZEC amount shows here and at the top of the page.':'Couldn’t load today’s prize. Try again in a moment.';
   el('#mint-info').textContent='';
   const mint=reward?.mint;
   if(mint&&/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)){
@@ -20,7 +21,7 @@ export async function requestJson(path,data) {
 export function claimControls(panel,game,onChange) {
   const area=document.createElement('div');area.className='claim-area';panel.append(area);
   const msg=document.createElement('p');msg.setAttribute('role','status');area.append(msg);
-  if(!game.reward?.terms){msg.textContent='Private dispatch delivered to this browser.';return;}
+  if(!game.reward?.terms)return;
   if(game.reward.status==='closed'){msg.textContent='This edition closed at 00:00 UTC without a verified claim.';return;}
   if(game.reward.status!=='open'){
     msg.textContent=game.claimedByYou?({paid:'Your ZEC was delivered.',pending:'Your payout is being confirmed.',review:'Your claim is reserved. Settlement needs review.'}[game.reward.status]):'Another solver claimed this bounty.';
@@ -28,7 +29,7 @@ export function claimControls(panel,game,onChange) {
     return;
   }
   const providers=[['Phantom',window.phantom?.solana||window.solana],['Solflare',window.solflare]].filter(([,p])=>p?.connect&&p?.signMessage);
-  msg.textContent=providers.length?'Prove ownership of the wallet that holds the qualifying tokens.':'Open this case in a Solana wallet browser or enable Phantom or Solflare on this device to claim.';
+  msg.textContent=providers.length?'Claim the prize: connect the wallet holding 2,500,000 $ENIGMA and sign the message. Signing is free and can’t move funds.':'To claim, open this page in Phantom or Solflare (or install one of them in this browser), using the wallet that holds 2,500,000 $ENIGMA.';
   for(const [name,p] of providers){
     const b=document.createElement('button');b.className='ink';b.textContent='Claim with '+name;area.append(b);
     b.onclick=async()=>{b.disabled=true;try{
