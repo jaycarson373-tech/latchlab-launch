@@ -1,27 +1,27 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { VAULTS } from "./engine.js";
+
 export function createScene(container, onNavigate) {
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setClearColor(0, 0);
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.85;
+  renderer.toneMappingExposure = 0.95;
   container.append(renderer.domElement);
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(36, 1, 0.1, 100);
-  camera.position.set(7, 5.4, 11);
+  camera.position.set(6, 4, 10);
   camera.lookAt(0, 0.25, 0);
-  scene.add(new T.HemisphereLight(0xffffff, 0x787086, 3));
+  scene.add(new T.HemisphereLight(0xffffff, 0x646553, 3));
   const light = new T.DirectionalLight(0xffffff, 4);
   light.position.set(-3, 8, 7);
   scene.add(light);
   const root = new T.Group();
   scene.add(root);
-  const accent = new T.MeshToonMaterial({ color: VAULTS[0].color });
-  const white = new T.MeshToonMaterial({ color: 0xf6f4ec });
-  const dark = new T.MeshToonMaterial({ color: 0x22202b });
-  const gray = new T.MeshToonMaterial({ color: 0xccc7d0 });
+  const accent = new T.MeshStandardMaterial({color:0xb6613b,metalness:0.36,roughness:0.37});
+  const white = new T.MeshStandardMaterial({color:0xccc8af,metalness:0.4,roughness:0.33});
+  const dark = new T.MeshStandardMaterial({color:0x2b2d24,metalness:0.32,roughness:0.44});
+  const gray = new T.MeshStandardMaterial({color:0x697365,metalness:0.34,roughness:0.43});
   function mesh(geo, mat, parent, x = 0, y = 0, z = 0) {
     const m = new T.Mesh(geo, mat);
     m.position.set(x, y, z);
@@ -34,14 +34,14 @@ export function createScene(container, onNavigate) {
     return m;
   }
   const plinth = mesh(
-    new T.CylinderGeometry(3.05, 3.25, 0.3, 64),
+    new T.CylinderGeometry(2.62, 2.75, 0.23, 64),
     dark,
     root,
     0,
     -2.22,
     0,
   );
-  mesh(new T.CylinderGeometry(3.03, 3.03, 0.12, 64), accent, root, 0, -2.01, 0);
+  mesh(new T.CylinderGeometry(2.60, 2.60, 0.04, 64), gray, root, 0, -2.01, 0);
   for (const x of [-1.05, 1.05])
     for (const z of [-0.6, 0.6])
       mesh(new T.BoxGeometry(0.48, 0.38, 0.48), dark, root, x, -1.71, z);
@@ -150,8 +150,15 @@ export function createScene(container, onNavigate) {
       );
       bolt.rotation.x = Math.PI / 2;
     }
+  // Engraved maker's plate and milled vents on the case side.
+  const tag=document.createElement('canvas');tag.width=840;tag.height=270;const ctx=tag.getContext('2d');
+  ctx.fillStyle='#d7cfb8';ctx.fillRect(0,0,840,270);ctx.fillStyle='#252820';
+  ctx.font='bold 100px monospace';ctx.fillText('ENIGMA',65,128);ctx.font='40px monospace';ctx.fillText('FIELD RECEIVER  /  MK.I',65,210);
+  const texture=new T.CanvasTexture(tag);texture.colorSpace=T.SRGBColorSpace;
+  const plate=new T.Mesh(new T.PlaneGeometry(1.16,.37),new T.MeshBasicMaterial({map:texture}));plate.rotation.y=Math.PI/2;plate.position.set(1.51,.66,-.12);root.add(plate);
+  for(let n=0;n<7;n++)mesh(new T.BoxGeometry(.035,.045,1.13),dark,root,1.51,.12-n*.105,-.12);
   const floor = mesh(
-    new T.CylinderGeometry(3.65, 3.65, 0.03, 64),
+    new T.CylinderGeometry(2.89, 2.89, 0.03, 64),
     new T.MeshBasicMaterial({
       color: 0xaaa3b5,
       transparent: true,
@@ -162,7 +169,7 @@ export function createScene(container, onNavigate) {
     -2.4,
     0,
   );
-  let targetColor = new T.Color(VAULTS[0].color),
+  let targetColor = new T.Color(0xd06d48),
     opened = false,
     running = false,
     targetRotation = 0,
@@ -175,7 +182,7 @@ export function createScene(container, onNavigate) {
     renderer.setSize(w, h);
     camera.aspect = w / h;
     camera.position
-      .set(7, 5.4, 11)
+      .set(6, 4, 10)
       .multiplyScalar(camera.aspect < 0.8 ? 1.13 : 1);
     camera.updateProjectionMatrix();
   });
@@ -183,6 +190,7 @@ export function createScene(container, onNavigate) {
   renderer.setAnimationLoop((time) => {
     const dt = Math.min((time - last) / 1000, 0.05);
     last = time;
+    if(document.hidden || container.getBoundingClientRect().bottom<0)return;
     accent.color.lerp(targetColor, 0.08);
     hinge.rotation.y = T.MathUtils.damp(
       hinge.rotation.y,
@@ -211,12 +219,13 @@ export function createScene(container, onNavigate) {
   });
   return {
     update(index, isOpen, isRunning) {
-      targetColor.set(VAULTS[index].color);
+      targetColor.set(isOpen ? 0xb0bc80 : 0xd06d48);
       opened = isOpen;
       running = isRunning;
       targetRotation = index * 0.08;
     },
     dispose() {
+      texture.dispose();
       observer.disconnect();
       renderer.setAnimationLoop(null);
       scene.traverse((o) => {

@@ -1,14 +1,15 @@
 {
-  "name": "latchlab",
+  "name": "enigma-cipher-room",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
+    "dev": "npm run build && node enigma/server.mjs",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test test/*.test.js",
-    "test:e2e": "playwright test"
+    "test:e2e": "node scripts/check-room.mjs",
+    "start": "node enigma/server.mjs"
   },
   "dependencies": {
     "three": "^0.180.0"
