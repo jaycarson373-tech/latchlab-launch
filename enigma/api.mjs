@@ -3,6 +3,8 @@ import {makeCase,visible,fits,LOCKS,makeHard,hardView,clean} from './case.mjs';
 import {holdingRule} from './holding.mjs';
 import {chain,terms,verifyWallet,schedule} from './reward.mjs';
 import {PublicKey} from '@solana/web3.js';
+import bs58 from 'bs58';
+export const approvalMessage=(host,day,wallet,amount,action,at)=>['Enigma payout approval',host,'Day '+day,'Winner '+wallet,'Amount '+amount+' ZEC','Action '+action,'At '+at].join('\n');
 
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const id=()=>randomBytes(32).toString('hex');
@@ -71,6 +73,34 @@ export function makeApi(store, payments=chain, policy=terms, options={}) {
     const day=today();
     if(path==='reward'&&method==='GET')return publicPrize((await issue(day)).value);
     if(path==='board'&&method==='GET'){const i=await issue(day),b=(await store.read(boardKey(i.key)))?.value;return {day,solved:b?.solved||0,top:b?.top||[],hardSolved:b?.hardSolved||0,hard:b?.hard||[]};}
+    if(path==='approvals'&&method==='GET'){
+      const week=new Date(Date.now()-7*864e5).toISOString().slice(0,10),list=[];
+      for(const d of new Set([...[...schedule().keys()].filter(d=>d>=week&&d<day),day])){const v=(await store.read(issueKey(d,true)))?.value,c=v?.claim;
+        if(c)list.push({day:d,wallet:c.wallet,amount:v.terms?.amount,status:c.status,claimedAt:c.claimedAt||null,...(c.sig&&c.status!=='approval'?{signature:c.sig}:{})});}
+      let treasury=null;try{treasury=payments.treasuryAddress?.()||null;}catch{}
+      return {treasury,claims:list};
+    }
+    // The owner approves or rejects a reserved payout by signing with the prize wallet.
+    if(path==='approve'&&method==='POST'){
+      const d=input?.day,action=input?.action,at=input?.at;
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(d||'')||!['approve','reject'].includes(action)||typeof at!=='string'||Math.abs(Date.now()-Date.parse(at))>300000)fail(400,'Approval expired or malformed. Try again.');
+      const key=issueKey(d,true),row=await store.read(key),c=row?.value.claim;
+      if(!c||c.status!=='approval')fail(409,'Nothing is waiting for approval on that day.');
+      let treasury;try{treasury=payments.treasuryAddress();}catch{fail(503,'The prize wallet is not configured.');}
+      const message=approvalMessage(headers.host,d,c.wallet,row.value.terms.amount,action,at);
+      let sig;try{sig=bs58.encode(Buffer.from(input.signature,'base64'));}catch{}
+      if(!sig||!verifyWallet(treasury,message,sig))fail(403,'That signature is not from the prize wallet.');
+      if(action==='reject'){
+        row.value.rejected=[...(row.value.rejected||[]),{wallet:c.wallet,at:Date.now()}];row.value.claim=null;
+        if(!await store.write(key,row.value,row.version))later();return {day:d,status:'rejected'};
+      }
+      const tx=await payments.transfer(row.value.terms,c.wallet);
+      row.value.claim={...c,wire:tx.wire,sig:tx.sig,lastHeight:tx.lastHeight,status:'pending',approvedAt:Date.now()};
+      // Persist the exact signed wire BEFORE any broadcast.
+      if(!await store.write(key,row.value,row.version))later();
+      try{await settle(key);}catch{/* Pending record survives network failures. */}
+      return {day:d,status:(await store.read(key)).value.claim.status,signature:tx.sig};
+    }
     if(path==='winners'&&method==='GET')return {winners:(await store.read('winners'))?.value.list||[]};
     // Daily scoped recovery. Anyone can rebroadcast only the original, committed transaction.
     if(path==='settle'&&method==='POST'){
@@ -154,10 +184,9 @@ export function makeApi(store, payments=chain, policy=terms, options={}) {
       if(prepared.reason==='duration')fail(403,'Keep 2,500,000 ENIGMA in this wallet. Earliest eligible claim: '+new Date(prepared.eligibleAt*1000).toISOString().replace('T',' ').replace('.000Z',' UTC')+'.');
       fail(403,'This wallet needs at least 2,500,000 ENIGMA to claim.');
     }
-    i.value.claim={run:k,wallet:proof.wallet,wire:prepared.wire,sig:prepared.sig,lastHeight:prepared.lastHeight,status:'pending'};
+    // Reserve the prize for this winner. Nothing is signed or sent until the owner approves.
+    i.value.claim={run:k,wallet:proof.wallet,status:'approval',claimedAt:Date.now()};
     if(!await store.write(r.issue,i.value,i.version))later();
-    // Persist the unique winning wallet and exact signed wire BEFORE any broadcast.
-    try{await settle(r.issue);}catch{/* Pending record survives network failures. */}
     i.value=(await store.read(r.issue)).value;return view();
   }
   return async function dispatch(args,setCookie=()=>{}){try{return {status:200,body:await handle(args,setCookie)};}

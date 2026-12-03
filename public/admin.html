@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Enigma payouts</title>
+<style>:root{color-scheme:dark}body{margin:0;background:#131419;color:#e8e2d4;font:15px/1.5 system-ui,sans-serif;padding:24px 16px}main{max-width:720px;margin:auto}h1{font:700 28px Georgia,serif;margin:0 0 4px}p{color:#b9b8a9}code{font:12px ui-monospace,monospace;overflow-wrap:anywhere}button{font:700 14px system-ui;border:0;border-radius:4px;padding:10px 14px;cursor:pointer}.go{background:#f6bf47;color:#231d17}.no{background:transparent;color:#e8e2d4;border:1px solid #78786d}.card{border:1px solid #404139;padding:14px;margin:12px 0;background:#1b1d22}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#msg{color:#f6bf47;min-height:1.5em}a{color:#f6bf47}</style></head><body><main>
+<h1>Enigma payouts</h1><p>Winners wait here until you approve. Connect the prize wallet and sign to approve or reject. Signing is free. Approving sends the ZEC.</p>
+<p>Prize wallet: <code id="treasury">loading…</code></p><button class="go" id="connect">Connect prize wallet</button> <span id="who"></span>
+<p id="msg"></p><div id="list"></div></main>
+<script>
+const $=s=>document.querySelector(s);let wallet=null,data=null;
+const provider=()=>window.phantom?.solana||window.solflare||window.solana;
+const b64=u=>btoa(String.fromCharCode(...u));
+async function load(){data=await (await fetch('/api/approvals')).json();$('#treasury').textContent=data.treasury||'not configured';
+ const list=$('#list');list.replaceChildren();if(!data.claims.length){list.innerHTML='<div class="card">No claims right now.</div>';return}
+ for(const c of data.claims){const d=document.createElement('div');d.className='card';
+  d.innerHTML='<b>'+c.day+'</b> · '+c.amount+' ZEC · <b>'+c.status.toUpperCase()+'</b><br>Winner <code></code>'+(c.claimedAt?'<br><small>Claimed '+new Date(c.claimedAt).toLocaleString()+'</small>':'')+(c.signature?'<br><a target="_blank" rel="noreferrer" href="https://explorer.solana.com/tx/'+c.signature+'">Payout transaction ↗</a>':'');
+  d.querySelector('code').textContent=c.wallet;
+  if(c.status==='approval'){const r=document.createElement('div');r.className='row';for(const [action,label,cls] of [['approve','Approve & send '+c.amount+' ZEC','go'],['reject','Reject','no']]){const b=document.createElement('button');b.className=cls;b.textContent=label;b.onclick=()=>decide(c,action,b);r.append(b)}d.append(r)}
+  list.append(d)}}
+async function decide(c,action,btn){
+ if(!wallet){$('#msg').textContent='Connect the prize wallet first.';return}
+ if(wallet!==data.treasury){$('#msg').textContent='The connected wallet is not the prize wallet.';return}
+ if(action==='approve'&&!confirm('Send '+c.amount+' ZEC to '+c.wallet+'?'))return;
+ if(action==='reject'&&!confirm('Reject this claim and reopen the bounty?'))return;
+ btn.disabled=true;try{const at=new Date().toISOString();
+  const message=['Enigma payout approval',location.host,'Day '+c.day,'Winner '+c.wallet,'Amount '+c.amount+' ZEC','Action '+action,'At '+at].join('\n');
+  const signed=await provider().signMessage(new TextEncoder().encode(message),'utf8');
+  const res=await fetch('/api/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({day:c.day,action,at,signature:b64(signed.signature||signed)})});
+  const out=await res.json();$('#msg').textContent=res.ok?(action==='approve'?'Approved. Payout '+out.status+'.':'Rejected. The bounty is open again.'):out.error;await load();
+ }catch(e){$('#msg').textContent=e.message||'Cancelled.'}finally{btn.disabled=false}}
+$('#connect').onclick=async()=>{const p=provider();if(!p){$('#msg').textContent='Open this page in Phantom or Solflare.';return}
+ const r=await p.connect();wallet=(r?.publicKey||p.publicKey).toString();$('#who').textContent=wallet===data?.treasury?'✓ prize wallet connected':'⚠ not the prize wallet';};
+load();setInterval(load,20000);
+</script></body></html>

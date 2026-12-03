@@ -85,7 +85,13 @@ export function createPayoutChain(connect, signerKey, rewardMint, archive=readHi
         readPage:options=>archive(c.rpcEndpoint,wallet,options)});
       if(age()>90)throw Error('Reading expired');
     }catch{throw Object.assign(Error('Couldn’t verify 30 minutes of finalized ENIGMA history. Please retry.'),{publicHistoryError:true});}
-    if(!qualification.eligible)return qualification;
+    return qualification;
+  },
+  treasuryAddress(){return signerKey().publicKey.toBase58();},
+  // Built and signed only after the owner approves the payout, so the blockhash is fresh.
+  async transfer(t,wallet) {
+    const c=await connect(), owner=new PublicKey(wallet), signer=signerKey();
+    if (owner.equals(signer.publicKey)) throw Error('Treasury cannot claim');
     const token=await getMint(c,rewardMint,'finalized',TOKEN_PROGRAM_ID), amount=units(t.amount,8);
     if(token.decimals!==8)throw Error('Unexpected ZEC mint decimals');
     const source=getAssociatedTokenAddressSync(rewardMint,signer.publicKey), dest=getAssociatedTokenAddressSync(rewardMint,owner);
@@ -98,7 +104,7 @@ export function createPayoutChain(connect, signerKey, rewardMint, archive=readHi
     tx.sign(signer);
     const simulation=await c.simulateTransaction(VersionedTransaction.deserialize(tx.serialize()),{sigVerify:true,commitment:'confirmed'});
     if(simulation.value.err)throw Error('Treasury simulation failed');
-    return {eligible:true,wire:tx.serialize().toString('base64'),sig:bs58.encode(tx.signature),lastHeight:latest.lastValidBlockHeight};
+    return {wire:tx.serialize().toString('base64'),sig:bs58.encode(tx.signature),lastHeight:latest.lastValidBlockHeight};
   },
   async settle(claim) {
     const c=await connect();
