@@ -37,21 +37,22 @@ async function rpc() {
   if(await c.getGenesisHash()!==genesis)throw Error('Unexpected network');
   return c;
 }
-export const chain = {
+export function createPayoutChain(connect, signerKey, rewardMint) {
+ return {
   async ready(t) {
-    const c=await rpc(), signer=treasury(), gate=new PublicKey(t.mint);
+    const c=await connect(), signer=signerKey(), gate=new PublicKey(t.mint);
     const info=await c.getAccountInfo(gate);
     if(!info||![TOKEN_PROGRAM_ID,TOKEN_2022_PROGRAM_ID].some(p=>p.equals(info.owner)))throw Error('Invalid qualifying mint');
     const [gateMint,zec,account,sol,rent]=await Promise.all([
-      getMint(c,gate,'finalized',info.owner),getMint(c,ZEC,'finalized',TOKEN_PROGRAM_ID),
-      getAccount(c,getAssociatedTokenAddressSync(ZEC,signer.publicKey),'finalized'),
+      getMint(c,gate,'finalized',info.owner),getMint(c,rewardMint,'finalized',TOKEN_PROGRAM_ID),
+      getAccount(c,getAssociatedTokenAddressSync(rewardMint,signer.publicKey),'finalized'),
       c.getBalance(signer.publicKey,'finalized'),c.getMinimumBalanceForRentExemption(165)
     ]);
     if(zec.decimals!==8||units(t.minimum,gateMint.decimals)<=0n||account.amount<units(t.amount,8)||sol<rent+5000)
       throw Error('Treasury or gate is unready');
   },
   async prepare(t,wallet) {
-    const c=await rpc(), owner=new PublicKey(wallet), signer=treasury(), gate=new PublicKey(t.mint);
+    const c=await connect(), owner=new PublicKey(wallet), signer=signerKey(), gate=new PublicKey(t.mint);
     if (owner.equals(signer.publicKey)) throw Error('Treasury cannot claim');
     const gateInfo=await c.getAccountInfo(gate);
     if(!gateInfo||![TOKEN_PROGRAM_ID,TOKEN_2022_PROGRAM_ID].some(p=>p.equals(gateInfo?.owner)))throw Error('Unsupported gate mint');
@@ -59,14 +60,14 @@ export const chain = {
     const owned=await c.getParsedTokenAccountsByOwner(owner,{mint:gate},'finalized');
     const balance=owned.value.reduce((sum,{account})=>sum+BigInt(account.data.parsed.info.tokenAmount.amount),0n);
     if(balance<units(t.minimum,gateMint.decimals))return {eligible:false};
-    const token=await getMint(c,ZEC,'finalized',TOKEN_PROGRAM_ID), amount=units(t.amount,8);
+    const token=await getMint(c,rewardMint,'finalized',TOKEN_PROGRAM_ID), amount=units(t.amount,8);
     if(token.decimals!==8)throw Error('Unexpected ZEC mint decimals');
-    const source=getAssociatedTokenAddressSync(ZEC,signer.publicKey), dest=getAssociatedTokenAddressSync(ZEC,owner);
+    const source=getAssociatedTokenAddressSync(rewardMint,signer.publicKey), dest=getAssociatedTokenAddressSync(rewardMint,owner);
     if((await getAccount(c,source)).amount<amount)throw Error('Prize funding unavailable');
     const latest=await c.getLatestBlockhash('finalized');
     const tx=new Transaction({feePayer:signer.publicKey,...latest}).add(
-      createAssociatedTokenAccountIdempotentInstruction(signer.publicKey,dest,owner,ZEC),
-      createTransferCheckedInstruction(source,ZEC,dest,signer.publicKey,amount,8)
+      createAssociatedTokenAccountIdempotentInstruction(signer.publicKey,dest,owner,rewardMint),
+      createTransferCheckedInstruction(source,rewardMint,dest,signer.publicKey,amount,8)
     );
     tx.sign(signer);
     const simulation=await c.simulateTransaction(VersionedTransaction.deserialize(tx.serialize()),{sigVerify:true,commitment:'confirmed'});
@@ -74,7 +75,7 @@ export const chain = {
     return {eligible:true,wire:tx.serialize().toString('base64'),sig:bs58.encode(tx.signature),lastHeight:latest.lastValidBlockHeight};
   },
   async settle(claim) {
-    const c=await rpc();
+    const c=await connect();
     const status=(await c.getSignatureStatuses([claim.sig],{searchTransactionHistory:true})).value[0];
     if(status?.err)return 'review';
     if(status?.confirmationStatus==='finalized')return 'paid';
@@ -85,3 +86,5 @@ export const chain = {
     return 'pending';
   }
 };
+}
+export const chain=createPayoutChain(rpc,treasury,ZEC);

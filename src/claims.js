@@ -17,6 +17,7 @@ export function claimControls(panel,game,onChange) {
   const area=document.createElement('div');area.className='claim-area';panel.append(area);
   const msg=document.createElement('p');msg.setAttribute('role','status');area.append(msg);
   if(!game.reward?.terms){msg.textContent='Private dispatch delivered to this browser.';return;}
+  if(game.reward.status==='closed'){msg.textContent='This edition closed at 00:00 UTC without a verified claim.';return;}
   if(game.reward.status!=='open'){
     msg.textContent=game.claimedByYou?({paid:'Your ZEC was delivered.',pending:'Your payout is being confirmed.',review:'Your claim is reserved. Settlement needs review.'}[game.reward.status]):'Another solver claimed this bounty.';
     if(game.reward.status==='pending'){const check=document.createElement('button');check.className='ink';check.textContent='Check payout';area.append(check);check.onclick=async()=>{check.disabled=true;try{await requestJson('settle',{day:game.day});onChange(await (await fetch('/api/run')).json());}catch(e){msg.textContent=e.message;}finally{check.disabled=false;}}}

@@ -25,4 +25,6 @@ The treasury’s associated token account must hold bridged ZEC under mint `A7bd
 
 The first player to finish and successfully prove ownership and eligibility wins. The browser signs only a case-bound, expiring message. The backend sums the wallet’s token accounts, builds a checked SPL transfer, simulates it, and commits the signed bytes and winner to private storage before broadcast. Repeat delivery attempts use exactly those bytes. The public receipt appears after finalization. Pending transfers reconcile every five minutes and on request. A finalized error or expired blockhash without a verified receipt leaves the winner reserved for operator review. Inspect the stored signature through an archival RPC before considering a manual replacement. Keep the reward date configured until all claims settle.
 
-The treasury funds each day explicitly. No continuous-holding guarantee, native shielded payout or quantum computer is involved. Do not publish raw session records, signed pending bytes, the treasury key or private storage credentials.
+The treasury funds each day explicitly. No continuous-holding guarantee, native shielded payout or quantum computer is involved. A disposable local-validator acceptance test is in `scripts/test-payout.mjs`. Start a fresh solana-test-validator on loopback port 19899 and run the script to verify both wallet balances, SPL token account creation, rejection of an ineligible wallet, and duplicate delivery recovery.
+
+Do not publish raw session records, signed pending bytes, the treasury key or private storage credentials.

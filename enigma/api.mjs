@@ -18,7 +18,7 @@ export function makeApi(store, payments=chain, policy=terms) {
   }
   function publicPrize(i){
     const t=i.terms, c=i.claim;
-    return {mode:t?'prize':'practice',terms:t,status:c?.status|| (t?'open':'practice'),
+    return {mode:t?'prize':'practice',terms:t,status:c?.status|| (t?(t.day<today()?'closed':'open'):'practice'),
       ...(c?.status==='paid'?{signature:c.sig}:{})};
   }
   async function settle(key) {
