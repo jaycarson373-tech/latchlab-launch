@@ -4,7 +4,7 @@ export function showPrize(reward){
   const terms=reward?.terms, paid=reward?.status==='paid';
   el('#round-status').textContent=terms?(terms.amount+' ZEC / '+reward.status.toUpperCase()):reward?'PRACTICE EDITION':'STATUS OFFLINE';
   el('#edition').textContent=terms?terms.amount+' ZEC · '+reward.status.toUpperCase():reward?'PRACTICE EDITION':'Prize status unavailable';
-  el('#prize-terms').textContent=terms?'Hold at least '+terms.minimum+' tokens of the qualifying mint when you claim. Claims close at 00:00 UTC after '+terms.day+'.':reward?'Today’s case is open for practice. Crack it to recover a private dispatch. Cash prizes open on funded editions.':'Try again in a moment.';
+  el('#prize-terms').textContent=terms?'Hold at least 2,500,000 ENIGMA for the 30 minutes leading up to your claim. A dip below that balance restarts the clock. Claims close at 00:00 UTC after '+terms.day+'.':reward?'Today’s case is open for practice. Crack it to recover a private dispatch. Funded editions require 2,500,000 ENIGMA held continuously for 30 minutes before claiming.':'Try again in a moment.';
   el('#mint-info').textContent='';
   if(terms){const a=document.createElement('a');a.href='https://explorer.solana.com/address/'+terms.mint;a.textContent='Qualifying mint · '+terms.mint;a.target='_blank';a.rel='noreferrer';el('#mint-info').append(a);}
   el('#receipt').hidden=!paid;if(paid)el('#receipt').href='https://explorer.solana.com/tx/'+reward.signature;

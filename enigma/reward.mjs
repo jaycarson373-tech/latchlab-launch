@@ -1,4 +1,5 @@
 import {createPublicKey, verify} from 'node:crypto';
+import {holdingRule,accountActivity,continuousHold,readHistoryPage} from './holding.mjs';
 import bs58 from 'bs58';
 import {Connection, Keypair, PublicKey, Transaction, VersionedTransaction} from '@solana/web3.js';
 import {TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, getAssociatedTokenAddressSync, getMint, getAccount,
@@ -21,12 +22,11 @@ export function verifyWallet(wallet, message, signature) {
 }
 // A funded edition is an explicit one-day commitment. Empty configuration runs the public practice edition.
 export function terms(day, env=process.env) {
-  if (env.ENIGMA_REWARD_DATE!==day || !env.ENIGMA_GATE_MINT || !env.ENIGMA_MIN_BALANCE ||
-      !env.ENIGMA_PRIZE_ZEC || !env.ENIGMA_TREASURY_SECRET || !env.SOLANA_RPC_URL ||
-      env.ENIGMA_HOLD_POLICY!=='at-claim') return null;
+  if (env.ENIGMA_REWARD_DATE!==day || !env.ENIGMA_GATE_MINT ||
+      !env.ENIGMA_PRIZE_ZEC || !env.ENIGMA_TREASURY_SECRET || !env.SOLANA_RPC_URL) return null;
   const mint=new PublicKey(env.ENIGMA_GATE_MINT).toBase58();
-  if (units(env.ENIGMA_PRIZE_ZEC,8)<=0n || !/^\d+(\.\d+)?$/.test(env.ENIGMA_MIN_BALANCE) || !/[1-9]/.test(env.ENIGMA_MIN_BALANCE)) throw Error('Invalid reward terms');
-  return {day,mint,minimum:env.ENIGMA_MIN_BALANCE,amount:env.ENIGMA_PRIZE_ZEC,policy:'at-claim'};
+  if (units(env.ENIGMA_PRIZE_ZEC,8)<=0n) throw Error('Invalid prize');
+  return {day,mint,minimum:holdingRule.minimum,amount:env.ENIGMA_PRIZE_ZEC,policy:'continuous',holdSeconds:holdingRule.seconds};
 }
 function treasury(){
   const secret=process.env.ENIGMA_TREASURY_SECRET.trim();
@@ -37,7 +37,7 @@ async function rpc() {
   if(await c.getGenesisHash()!==genesis)throw Error('Unexpected network');
   return c;
 }
-export function createPayoutChain(connect, signerKey, rewardMint) {
+export function createPayoutChain(connect, signerKey, rewardMint, archive=readHistoryPage) {
  return {
   async ready(t) {
     const c=await connect(), signer=signerKey(), gate=new PublicKey(t.mint);
@@ -48,6 +48,8 @@ export function createPayoutChain(connect, signerKey, rewardMint) {
       getAccount(c,getAssociatedTokenAddressSync(rewardMint,signer.publicKey),'finalized'),
       c.getBalance(signer.publicKey,'finalized'),c.getMinimumBalanceForRentExemption(165)
     ]);
+    const page=await archive(c.rpcEndpoint,signer.publicKey.toBase58(),{transactionDetails:'full',commitment:'finalized',limit:1,sortOrder:'desc',maxSupportedTransactionVersion:0,filters:{tokenAccounts:'all'}});
+    if(!Array.isArray(page?.data)||!Object.hasOwn(page,'paginationToken'))throw Error('History service unavailable');
     if(zec.decimals!==8||units(t.minimum,gateMint.decimals)<=0n||account.amount<units(t.amount,8)||sol<rent+5000)
       throw Error('Treasury or gate is unready');
   },
@@ -59,7 +61,21 @@ export function createPayoutChain(connect, signerKey, rewardMint) {
     const gateMint=await getMint(c,gate,'finalized',gateInfo.owner);
     const owned=await c.getParsedTokenAccountsByOwner(owner,{mint:gate},'finalized');
     const balance=owned.value.reduce((sum,{account})=>sum+BigInt(account.data.parsed.info.tokenAmount.amount),0n);
-    if(balance<units(t.minimum,gateMint.decimals))return {eligible:false};
+    if(t.minimum!==holdingRule.minimum||t.policy!=='continuous'||t.holdSeconds!==holdingRule.seconds)throw Error('Unsupported holding policy');
+    const threshold=units(holdingRule.minimum,gateMint.decimals);
+    if(balance<threshold)return {eligible:false,reason:'balance'};
+    let qualification;
+    try {
+      const slot=owned.context.slot,time=await c.getBlockTime(slot);
+      const age=()=>Math.floor(Date.now()/1000)-time;
+      if(!Number.isSafeInteger(time)||age()>90||age()< -5)throw Error('Stale snapshot');
+      const funded=owned.value.filter(({account})=>BigInt(account.data.parsed.info.tokenAmount.amount)>0n);
+      qualification=await continuousHold({snapshot:balance,threshold,wallet,mint:t.mint,slot,time,
+        requiredSignatures:await accountActivity(c,funded,slot,time-holdingRule.seconds),
+        readPage:options=>archive(c.rpcEndpoint,wallet,options)});
+      if(age()>90)throw Error('Reading expired');
+    }catch{throw Object.assign(Error('Couldn’t verify 30 minutes of finalized ENIGMA history. Please retry.'),{publicHistoryError:true});}
+    if(!qualification.eligible)return qualification;
     const token=await getMint(c,rewardMint,'finalized',TOKEN_PROGRAM_ID), amount=units(t.amount,8);
     if(token.decimals!==8)throw Error('Unexpected ZEC mint decimals');
     const source=getAssociatedTokenAddressSync(rewardMint,signer.publicKey), dest=getAssociatedTokenAddressSync(rewardMint,owner);

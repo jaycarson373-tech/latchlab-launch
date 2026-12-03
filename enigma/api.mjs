@@ -1,5 +1,6 @@
 import {createHash,randomBytes,createPublicKey,publicEncrypt,constants} from 'node:crypto';
 import {makeCase,visible,fits} from './case.mjs';
+import {holdingRule} from './holding.mjs';
 import {chain,terms,verifyWallet} from './reward.mjs';
 
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -18,7 +19,7 @@ export function makeApi(store, payments=chain, policy=terms) {
   }
   function publicPrize(i){
     const t=i.terms, c=i.claim;
-    return {mode:t?'prize':'practice',terms:t,status:c?.status|| (t?(t.day<today()?'closed':'open'):'practice'),
+    return {eligibility:holdingRule,mode:t?'prize':'practice',terms:t,status:c?.status|| (t?(t.day<today()?'closed':'open'):'practice'),
       ...(c?.status==='paid'?{signature:c.sig}:{})};
   }
   async function settle(key) {
@@ -82,7 +83,10 @@ export function makeApi(store, payments=chain, policy=terms) {
     if(!proof||proof.expires<Date.now()||!verifyWallet(proof.wallet,proof.message,input?.signature))fail(403,'Wallet proof expired or invalid. Connect again.');
     delete r.proof;await save();
     const prepared=await payments.prepare(i.value.terms,proof.wallet);
-    if(!prepared.eligible)fail(403,'This wallet falls below the case’s holding requirement.');
+    if(!prepared.eligible){
+      if(prepared.reason==='duration')fail(403,'Keep 2,500,000 ENIGMA in this wallet. Earliest eligible claim: '+new Date(prepared.eligibleAt*1000).toISOString().replace('T',' ').replace('.000Z',' UTC')+'.');
+      fail(403,'This wallet needs at least 2,500,000 ENIGMA to claim.');
+    }
     i.value.claim={run:k,wallet:proof.wallet,wire:prepared.wire,sig:prepared.sig,lastHeight:prepared.lastHeight,status:'pending'};
     if(!await store.write(r.issue,i.value,i.version))later();
     // Persist the unique winning wallet and exact signed wire BEFORE any broadcast.
@@ -90,6 +94,6 @@ export function makeApi(store, payments=chain, policy=terms) {
     i.value=(await store.read(r.issue)).value;return view();
   }
   return async function dispatch(args,setCookie=()=>{}){try{return {status:200,body:await handle(args,setCookie)};}
-    catch(err){return {status:typeof err.code==='number'&&err.code>=400&&err.code<=499?err.code:503,
+    catch(err){if(err.publicHistoryError)return {status:503,body:{error:err.message}};return {status:typeof err.code==='number'&&err.code>=400&&err.code<=499?err.code:503,
       body:{error:typeof err.code==='number'&&err.code>=400&&err.code<=499?err.message:'The case room could not verify that operation. Please retry.'}};}};
 }
