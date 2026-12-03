@@ -1,3 +1,4 @@
+export const archiveTransactionVersion=1;
 export const holdingRule = Object.freeze({minimum:'2500000',seconds:1800,symbol:'ENIGMA'});
 const unavailable=()=>{throw Error('Incomplete finalized wallet history');};
 
@@ -30,7 +31,7 @@ export async function continuousHold({snapshot,threshold,wallet,mint,slot,time,r
   let balance=snapshot,cursor=null,previousSlot=Infinity,previousIndex=Infinity,eligibleAt=null;
   for(let page=0;page<100;page++){
     const result=await readPage({transactionDetails:'full',encoding:'json',commitment:'finalized',
-      maxSupportedTransactionVersion:0,sortOrder:'desc',limit:100,
+      maxSupportedTransactionVersion:archiveTransactionVersion,sortOrder:'desc',limit:100,
       filters:{tokenAccounts:'all',slot:{lte:slot},blockTime:{gte:start}},
       ...(cursor?{paginationToken:cursor}:{})});
     if(!Array.isArray(result?.data)||!Object.hasOwn(result,'paginationToken'))unavailable();

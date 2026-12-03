@@ -63,7 +63,7 @@ test('an unfunded prize day falls back to practice instead of breaking the site'
  const policy=day=>({day,amount:'0.1',minimum:'2500000',mint:'m',policy:'continuous',holdSeconds:1800});
  const api=makeApi(store,{async ready(){if(!funded)throw Error('Treasury or gate is unready');}},policy);
  const r1=await api({path:'reward',method:'GET',headers:{},input:{}});
- assert.equal(r1.status,200);assert.equal(r1.body.mode,'practice');assert.equal(r1.body.prizePending,true);
+ assert.equal(r1.status,200);assert.equal(r1.body.mode,'practice');
  const device=generateKeyPairSync('rsa',{modulusLength:2048}).publicKey.export({format:'jwk'});
  const run=await api({path:'run',method:'POST',headers:{host:'t','content-type':'application/json'},input:{publicKey:device}});
  assert.equal(run.status,200);assert.equal(run.body.upgrade,false);

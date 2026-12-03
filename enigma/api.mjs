@@ -38,9 +38,9 @@ export function makeApi(store, payments=chain, policy=terms, options={}) {
     const t=i.terms, c=i.claim;
     const days=schedule(),ahead=[...days].filter(([d])=>d>today()).map(([day,amount])=>({day,amount}));
     const amount=process.env.ENIGMA_PRIZE_ZEC?.trim(),valid=/^\d+(?:\.\d{1,8})?$/.test(amount||'')&&/[1-9]/.test(amount);
-    // Next scheduled prize day, or an announced amount with no date yet.
-    const plannedPrizeZec=t?null:ahead[0]?.amount||(!days.size&&valid?amount:null);
-    return {prizePending:!t&&!!policy(today()),plannedPrizeZec,plannedDate:t?null:ahead[0]?.day||null,upcoming:ahead.slice(0,7),eligibility:holdingRule,mode:t?'prize':'practice',terms:t,status:c?.status|| (t?(t.day<today()?'closed':'open'):'practice'),
+    const scheduledToday=!t && days.has(today());
+    const plannedPrizeZec=t?null:days.get(today())||ahead[0]?.amount||(!days.size&&valid?amount:null);
+    return {plannedPrizeZec,scheduledToday,plannedDate:t?null:scheduledToday?today():ahead[0]?.day||null,upcoming:ahead.slice(0,7),eligibility:holdingRule,mode:t?'prize':'practice',terms:t,status:c?.status|| (t?(t.day<today()?'closed':'open'):'practice'),
       mint:t?.mint||gateMint(),closesAt:closesAt(),
       ...(c?.status==='paid'?{signature:c.sig}:{})};
   }
@@ -100,7 +100,7 @@ export function makeApi(store, payments=chain, policy=terms, options={}) {
     if(r.stage===LOCKS&&!c.legacy&&!r.hard){r.hard=makeHard(c.word);await save();}
     const view=()=>({...(c.legacy?{id:c.id,stage:r.stage,packets:c.packets,envelope:r.envelope}:visible({...c,envelope:r.envelope},r.stage)),day:r.day,newDay:r.stage===LOCKS&&r.day<day,upgrade:live,
       first:r.stage===LOCKS&&i.value.first===k,reward:publicPrize(i.value),claimedByYou:i.value.claim?.run===k,
-      ...(r.solveMs?{solveMs:r.solveMs}:{}),...(r.started?{startedAt:r.started}:{}),misses:r.misses||[0,0,0,0],flagged:!!r.flagged,...(r.hard?{hard:{...hardView(r.hard),solved:!!r.hardMs,...(r.hardMs?{ms:r.hardMs,flagged:!!r.hardFlagged,word:r.hard.word}:{})}}:{}),tag:hash(k).slice(0,6).toUpperCase(),...(r.stage<LOCKS&&r.attempt>=3?{waitMs:Math.max(0,cooldown(r.attempt)-(Date.now()-r.last))}:{})});
+      ...(r.solveMs?{solveMs:r.solveMs}:{}),...(r.started?{startedAt:r.started}:{}),misses:r.misses||[0,0,0,0],flagged:!!r.flagged,...(r.hard?{hard:{...hardView(r.hard),solved:r.hardMs!=null,...(r.hardMs!=null?{ms:r.hardMs,flagged:!!r.hardFlagged,word:r.hard.word}:{})}}:{}),tag:hash(k).slice(0,6).toUpperCase(),...(r.stage<LOCKS&&r.attempt>=3?{waitMs:Math.max(0,cooldown(r.attempt)-(Date.now()-r.last))}:{})});
     if(path==='run'&&['GET','POST'].includes(method))return view();
     if(path==='answer'&&method==='POST'){
       const stage=r.stage;if(stage===LOCKS||input?.stage!==stage)fail(409,'This lock has moved. Reload the case.');
@@ -126,7 +126,7 @@ export function makeApi(store, payments=chain, policy=terms, options={}) {
     }
     if(path==='hard'&&method==='POST'){
       if(!r.hard||r.stage!==LOCKS)fail(409,'Finish the four locks first.');
-      if(r.hardMs)fail(409,'You already ran the full machine.');
+      if(r.hardMs!=null)fail(409,'You already ran the full machine.');
       if(typeof input?.answer!=='string'||input.answer.length>64)fail(400,'Enter a short answer.');
       const wait=cooldown(r.hardAttempt||0)-(Date.now()-(r.hardLast||0));
       if(wait>0)fail(429,'Too many misses. The machine unlocks in '+Math.ceil(wait/1000)+' seconds.');

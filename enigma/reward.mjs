@@ -1,5 +1,5 @@
 import {createPublicKey, verify} from 'node:crypto';
-import {holdingRule,accountActivity,continuousHold,readHistoryPage} from './holding.mjs';
+import {archiveTransactionVersion,holdingRule,accountActivity,continuousHold,readHistoryPage} from './holding.mjs';
 import bs58 from 'bs58';
 import {Connection, Keypair, PublicKey, Transaction, VersionedTransaction} from '@solana/web3.js';
 import {TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, getAssociatedTokenAddressSync, getMint, getAccount,
@@ -58,7 +58,7 @@ export function createPayoutChain(connect, signerKey, rewardMint, archive=readHi
       getAccount(c,getAssociatedTokenAddressSync(rewardMint,signer.publicKey),'finalized'),
       c.getBalance(signer.publicKey,'finalized'),c.getMinimumBalanceForRentExemption(165)
     ]);
-    const page=await archive(c.rpcEndpoint,signer.publicKey.toBase58(),{transactionDetails:'full',commitment:'finalized',limit:1,sortOrder:'desc',maxSupportedTransactionVersion:0,filters:{tokenAccounts:'all'}});
+    const page=await archive(c.rpcEndpoint,signer.publicKey.toBase58(),{transactionDetails:'full',commitment:'finalized',limit:1,sortOrder:'desc',maxSupportedTransactionVersion:archiveTransactionVersion,filters:{tokenAccounts:'all'}});
     if(!Array.isArray(page?.data)||!Object.hasOwn(page,'paginationToken'))throw Error('History service unavailable');
     if(zec.decimals!==8||units(t.minimum,gateMint.decimals)<=0n||account.amount<units(t.amount,8)||sol<rent+5000)
       throw Error('Treasury or gate is unready');
