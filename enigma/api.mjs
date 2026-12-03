@@ -24,7 +24,10 @@ export function makeApi(store, payments=chain, policy=terms) {
   }
   function publicPrize(i){
     const t=i.terms, c=i.claim;
-    return {eligibility:holdingRule,mode:t?'prize':'practice',terms:t,status:c?.status|| (t?(t.day<today()?'closed':'open'):'practice'),
+    const amount=process.env.ENIGMA_PRIZE_ZEC;
+    const upcoming=!t && (!process.env.ENIGMA_REWARD_DATE || process.env.ENIGMA_REWARD_DATE>=today());
+    const plannedPrizeZec=upcoming && /^\d+(?:\.\d{1,8})?$/.test(amount||'') && /[1-9]/.test(amount) ? amount : null;
+    return {plannedPrizeZec,eligibility:holdingRule,mode:t?'prize':'practice',terms:t,status:c?.status|| (t?(t.day<today()?'closed':'open'):'practice'),
       mint:t?.mint||gateMint(),closesAt:closesAt(),
       ...(c?.status==='paid'?{signature:c.sig}:{})};
   }

@@ -2,8 +2,10 @@ import bs58 from 'bs58';
 const el=s=>document.querySelector(s);
 export function showPrize(reward){
   const terms=reward?.terms, paid=reward?.status==='paid';
+  const amount=terms?.amount||reward?.plannedPrizeZec;
+  el('#bounty-title').textContent=amount?amount+' ZEC':'The ZEC bounty';
   el('#round-status').textContent=terms?(terms.amount+' ZEC / '+reward.status.toUpperCase()):reward?'PRACTICE EDITION':'STATUS OFFLINE';
-  el('#edition').textContent=terms?terms.amount+' ZEC · '+reward.status.toUpperCase():reward?'PRACTICE EDITION':'Prize status unavailable';
+  el('#edition').textContent=terms?terms.amount+' ZEC · '+reward.status.toUpperCase():reward?.plannedPrizeZec?'PLANNED BOUNTY · PRACTICE OPEN':reward?'PRACTICE EDITION':'Prize status unavailable';
   el('#prize-terms').textContent=terms?'Hold at least 2,500,000 ENIGMA for the 30 minutes leading up to your claim. A dip below that balance restarts the clock. Claims close at 00:00 UTC after '+terms.day+'.':reward?'Today’s case is open for practice. Crack it to recover a private dispatch. Funded editions require 2,500,000 ENIGMA held continuously for 30 minutes before claiming.':'Try again in a moment.';
   el('#mint-info').textContent='';
   const mint=reward?.mint;
