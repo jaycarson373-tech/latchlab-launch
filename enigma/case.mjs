@@ -46,3 +46,24 @@ export function visible(c,stage){return {id:c.id,stage,packets:c.packets,commit:
  ...(stage>=1?{key:c.key,cipher:c.cipher}:{}),...(stage>=2?{word:c.word,rows:c.rows}:{}),...(stage>=3?{lattice:c.lattice.rows}:{}),
  ...(stage===LOCKS?{envelope:c.envelope,reveal:{salt:c.salt,answers:answersOf(c)}}:{})}}
 export function fits(c,stage,entry){return stage<LOCKS&&answersOf(c)[stage]===clean(entry)}
+
+// Hard mode: the full machine. Real wirings of Enigma rotors I, II, III and reflector B, plus a 3-pair plugboard.
+// Only the right rotor steps (one notch per letter). The machine is its own inverse, so decrypting = running the code back through.
+export const WIRING={I:'EKMFLGDQVZNTOWYHXUSPAIBRCJ',II:'AJDKSIRUXBLHWTMCQGZNPYFVOE',III:'BDFHJLCPRTXVZNYEIWGAKMUSQO'};
+export const REFLECTOR_B='YRUHQSLDPXNGOKMIEBFZCWVJAT';
+const fwd=(w,x,o)=>(ix(w[(x+o)%26])-o%26+26)%26, back=(w,x,o)=>(w.indexOf(A[(x+o)%26])-o%26+26)%26;
+export function machine(h,letter,i){
+ const plug=x=>{for(const [a,b] of h.plugs){if(A[x]===a)return ix(b);if(A[x]===b)return ix(a);}return x;};
+ const [L,M,Rr]=h.order.map(n=>WIRING[n]),o=[h.pos[0],h.pos[1],h.pos[2]+i];
+ let x=plug(ix(letter));x=fwd(Rr,x,o[2]);x=fwd(M,x,o[1]);x=fwd(L,x,o[0]);x=ix(REFLECTOR_B[x]);x=back(L,x,o[0]);x=back(M,x,o[1]);x=back(Rr,x,o[2]);return A[plug(x)];
+}
+export function makeHard(avoid){
+ const order=mix(['I','II','III']),pos=[randomInt(26),randomInt(26),randomInt(20)];
+ const letters=mix([...A]).slice(0,6),plugs=[[letters[0],letters[1]],[letters[2],letters[3]],[letters[4],letters[5]]].map(p=>p.sort());
+ let word;do word=choose(WORDS);while(word===avoid);
+ const h={order,pos,plugs,createdAt:Date.now()};
+ h.cipher=[...word].map((c,i)=>machine(h,c,i)).join('');
+ if([...h.cipher].map((c,i)=>machine(h,c,i)).join('')!==word)throw Error('Machine mismatch');
+ h.word=word;return h;
+}
+export const hardView=h=>h&&{order:h.order,pos:h.pos,plugs:h.plugs,cipher:h.cipher};

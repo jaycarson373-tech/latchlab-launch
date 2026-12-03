@@ -13,6 +13,11 @@ export function createGame(dbPath,root=resolve(here,'../dist')){
  const server=http.createServer(async(req,res)=>{
   try{
    const path=new URL(req.url,'http://localhost').pathname;
+   if(path==='/api/card'||path==='/api/share'){
+    const {renderCard,shareHtml,parseResult}=await import('./card.mjs');const q=Object.fromEntries(new URL(req.url,'http://x').searchParams);
+    if(path==='/api/card'){res.writeHead(200,{'Content-Type':'image/png'});return res.end(await renderCard(parseResult(q),req.headers.host));}
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(shareHtml(parseResult(q),'http://'+req.headers.host));
+   }
    if(path.startsWith('/api/')){
     let raw='';for await(const part of req){raw+=part;if(raw.length>4096){res.writeHead(413);return res.end();}}
     let input;try{input=JSON.parse(raw||'{}');}catch{res.writeHead(400);return res.end();}

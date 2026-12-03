@@ -6,6 +6,19 @@ const $=s=>document.querySelector(s),panel=$('#folio');
 let game={stage:-1},pending=false;const LAST=4;
 const machine=createMachine($('#machine'));
 const ROTOR='EKMFLGDQVZNTOWYHXUSPAIBRCJ',ABC='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const WIRING={I:'EKMFLGDQVZNTOWYHXUSPAIBRCJ',II:'AJDKSIRUXBLHWTMCQGZNPYFVOE',III:'BDFHJLCPRTXVZNYEIWGAKMUSQO',B:'YRUHQSLDPXNGOKMIEBFZCWVJAT'};
+const wiringTable=(name,w,top='IN',bottom='OUT')=>'<table class="wiring"><caption>'+name+'</caption><tbody><tr><th>'+top+'</th>'+[...ABC].map(l=>'<td>'+l+'</td>').join('')+'</tr><tr><th>'+bottom+'</th>'+[...w].map(l=>'<td>'+l+'</td>').join('')+'</tr></tbody></table>';
+function hardPanel(h){
+ if(h.solved)return '<div class="hard done"><h4>Full machine cracked ✓</h4><p>'+esc(h.word)+' in '+clock(h.ms)+(h.flagged?'. Faster than hand-working allows, so it isn’t on the hard-mode board.':'. You’re on the hard-mode board.')+'</p></div>';
+ const [L,M,Rr]=h.order;
+ return '<details class="hard"><summary>Hard mode: run the full machine ↓</summary>'+
+  '<p>Five more letters, through a real 3-rotor Enigma with reflector B and a plugboard. It has its own leaderboard and takes a while by hand. The machine undoes itself, so running the code through it gives you the word.</p>'+
+  '<div class="keysheet"><div><small>ROTORS, LEFT TO RIGHT</small><b>'+L+' · '+M+' · '+Rr+'</b></div><div><small>PLUGBOARD PAIRS</small><b>'+h.plugs.map(p=>p.join('')).join(' · ')+'</b></div></div>'+
+  steps(['For each code letter, swap it if it’s in a plugboard pair.','Go <b>in</b> through the right rotor, then the middle, then the left: move the letter forward by that rotor’s offset, find it in the IN row, read OUT below, move back by the offset.','Reflector: find the letter in the top row, read the one below.','Come <b>back</b> through left, middle, then right: forward by the offset, find it in the OUT row, read IN above, back by the offset.','Swap through the plugboard again. That’s the real letter.'])+
+  '<table class="offsets"><thead><tr><th>Letter</th><th>Code</th><th>Left '+L+'</th><th>Middle '+M+'</th><th>Right '+Rr+'</th></tr></thead><tbody>'+[...h.cipher].map((c,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+c+'</b></td><td>+'+h.pos[0]+'</td><td>+'+h.pos[1]+'</td><td>+'+(h.pos[2]+i)+'</td></tr>').join('')+'</tbody></table>'+
+  wiringTable('Rotor '+L+' (left)',WIRING[L])+wiringTable('Rotor '+M+' (middle)',WIRING[M])+wiringTable('Rotor '+Rr+' (right)',WIRING[Rr])+wiringTable('Reflector B',WIRING.B,'IN','OUT')+
+  '<form id="hard-entry"><label for="hard-answer">The five-letter word</label><div><input id="hard-answer" maxlength="16" required autocomplete="off" spellcheck="false" autocapitalize="characters"><button class="ink">Run it →</button></div></form><p role="status" id="hard-status"></p></details>';
+}
 const titles=['Find the real signals','Run the rotor','Cut the strips','Break the lattice'];
 const labels=['Your three numbers, no spaces (like 539)','The five-letter word','The five characters','The twelve bits (like 101100101101)'];
 const hints=['Example: 0101 with check 0 has two 1s, an even count, so it’s real. Its value is 4 + 1 = 5. A row like 0111 with check 0 has three 1s, so it’s noise.',
@@ -27,11 +40,14 @@ const clock=ms=>{const t=Math.round(ms/1000),h=Math.floor(t/3600),m=Math.floor(t
 async function sealCheck(){const box=$('#seal-check');if(!box||!game.reveal)return;try{const bytes=new TextEncoder().encode(game.reveal.salt+':'+game.reveal.answers.join(':'));
  const hex=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(b=>b.toString(16).padStart(2,'0')).join('');
  box.textContent=hex===game.commit?'✓ Fair play checked in your browser: your answers ('+game.reveal.answers.join(' · ')+') were locked in before you started.':'Fair-play check failed. Please report this puzzle number.';}catch{box.textContent='The fair-play check needs a secure (HTTPS) page.'}}
+async function winners(){try{const w=(await (await fetch('/api/winners')).json()).winners;if(!Array.isArray(w)||!w.length)return;
+ $('#winner-list').innerHTML=w.map(x=>'<li><b>'+esc(new Date(x.day+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}))+'</b><span>'+esc(x.wallet)+' · '+esc(x.amount)+' ZEC</span><a href="https://explorer.solana.com/tx/'+encodeURIComponent(x.signature)+'" target="_blank" rel="noreferrer">Payout ↗</a></li>').join('');}catch{}}
 async function board(){try{const b=await (await fetch('/api/board')).json(),list=$('#board-list');if(!list||!Array.isArray(b.top))return;
  const line=b.solved+(b.solved===1?' player has':' players have')+' cracked today’s puzzle';
  $('#board-count').textContent=b.solved?line+'.':'Nobody has cracked today’s puzzle yet. Be first.';
  $('#solved-count').textContent=b.solved+' SOLVED TODAY'+(b.top[0]?' · BEST '+clock(b.top[0].ms):'');
- list.innerHTML=b.top.length?b.top.map((x,i)=>'<li'+(x.tag===game.tag?' class="you"':'')+'><b>'+String(i+1).padStart(2,'0')+'</b><span>PLAYER '+esc(x.tag)+(x.tag===game.tag?' (you)':'')+'</span><span>'+clock(x.ms)+'</span></li>').join(''):'<li class="empty">The leaderboard is empty. Your name could be first.</li>';}catch{}}
+ list.innerHTML=b.top.length?b.top.map((x,i)=>'<li'+(x.tag===game.tag?' class="you"':'')+'><b>'+String(i+1).padStart(2,'0')+'</b><span>PLAYER '+esc(x.tag)+(x.tag===game.tag?' (you)':'')+'</span><span>'+clock(x.ms)+'</span></li>').join(''):'<li class="empty">The leaderboard is empty. Your name could be first.</li>';
+ if(Array.isArray(b.hard)&&b.hard.length)$('#hard-list').innerHTML=b.hard.map((x,i)=>'<li'+(x.tag===game.tag?' class="you"':'')+'><b>'+String(i+1).padStart(2,'0')+'</b><span>PLAYER '+esc(x.tag)+(x.tag===game.tag?' (you)':'')+'</span><span>'+clock(x.ms)+'</span></li>').join('');}catch{}}
 function tick(){const n=new Date(),end=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()+1),t=Math.floor((end-n)/1000);
  $('#countdown').textContent='NEW PUZZLE IN '+[Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(x=>String(x).padStart(2,'0')).join(':');}
 function paint(){
@@ -42,8 +58,12 @@ function paint(){
  const head='<div class="paper-meta">ENIGMA #'+number(game.day)+' &nbsp;·&nbsp; LOCK '+Math.min(s+1,LAST)+' OF '+LAST+' <span id="timer">'+(s<LAST&&game.startedAt?'⏱ '+mmss(Date.now()-game.startedAt):'')+'</span></div><div class="progress" aria-hidden="true">'+Array.from({length:LAST},(_,i)=>'<i class="'+(i<s?'on':'')+'"></i>').join('')+'</div>'+(game.commit?'<div class="seal" title="SHA-256 fingerprint of your four answers, fixed when this puzzle opened. Checked in your browser when you finish.">FAIR-PLAY SEAL · '+esc(game.commit.slice(0,16))+'…</div>':'');
  if(s===LAST){
   const prize=game.reward?.terms,st=game.solveMs?streak(game.day):0;
-  panel.innerHTML=head+'<div class="stamp">'+(game.first?'FIRST TO CRACK TODAY':'CRACKED')+'</div><h3>You cracked it.</h3>'+(game.solveMs?'<div class="result"><div><small>TIME</small><b>'+clock(game.solveMs)+'</b></div><div><small>LOCKS</small><b>'+grid(game.misses)+'</b></div><div><small>STREAK</small><b>🔥 '+st+(st===1?' day':' days')+'</b></div></div><div class="share"><a class="ink" id="share-x" target="_blank" rel="noreferrer">Share on X ↗</a><button class="ink ghost" id="share-copy">Copy result</button></div><p class="fine-dark">🟩 first try &nbsp; 🟨 1–2 misses &nbsp; 🟥 3+ misses &nbsp;·&nbsp; Player '+esc(game.tag)+'</p>':'')+'<blockquote id="letter">Opening your private message…</blockquote>'+(game.reveal?'<p class="seal-check" id="seal-check">Running the fair-play check…</p>':'')+(prize?'':'<p class="note">Today is a practice round, so there’s no prize to claim. On prize days, the ZEC amount shows at the top of the page.</p>');
-  if(game.solveMs){const text='Enigma #'+number(game.day)+' 🔓 '+clock(game.solveMs)+'\n'+grid(game.misses)+'\n'+location.origin;
+  panel.innerHTML=head+'<div class="stamp">'+(game.first?'FIRST TO CRACK TODAY':'CRACKED')+'</div><h3>You cracked it.</h3>'+(game.solveMs?'<div class="result"><div><small>TIME</small><b>'+clock(game.solveMs)+'</b></div><div><small>LOCKS</small><b>'+grid(game.misses)+'</b></div><div><small>STREAK</small><b>🔥 '+st+(st===1?' day':' days')+'</b></div></div><div class="share"><a class="ink" id="share-x" target="_blank" rel="noreferrer">Share on X ↗</a><button class="ink ghost" id="share-copy">Copy result</button></div><p class="fine-dark">🟩 first try &nbsp; 🟨 1–2 misses &nbsp; 🟥 3+ misses &nbsp;·&nbsp; Player '+esc(game.tag)+'</p>':'')+'<blockquote id="letter">Opening your private message…</blockquote>'+(game.reveal?'<p class="seal-check" id="seal-check">Running the fair-play check…</p>':'')+(game.flagged?'<p class="note warn">This solve was faster than a person can work the locks by hand, so it isn’t on the leaderboard and can’t claim a prize.</p>':'')+(game.hard?hardPanel(game.hard):'')+(prize?'':'<p class="note">Today is a practice round, so there’s no prize to claim. On prize days, the ZEC amount shows at the top of the page.</p>');
+  const hf=$('#hard-entry');if(hf)hf.onsubmit=async e=>{e.preventDefault();if(pending)return;pending=true;const st=$('#hard-status');
+   try{const res=await fetch('/api/hard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({answer:$('#hard-answer').value})});const next=await res.json();
+    if(!res.ok){st.textContent=next.error;return}game=next;paint();celebrate('FULL MACHINE CRACKED','ENIGMA');}catch{st.textContent='Connection lost. Try again.'}finally{pending=false}};
+  if(game.solveMs){const ms=game.solveMs,link=location.origin+'/api/share?n='+number(game.day)+'&t='+Math.round(ms/1000)+'&g='+(game.misses||[0,0,0,0]).map(x=>Math.min(x,3)).join('')+(game.hard?.solved&&!game.hard.flagged?'&h=1':'');
+   const text='Enigma #'+number(game.day)+' 🔓 '+clock(ms)+(game.hard?.solved&&!game.hard.flagged?' + full machine':'')+'\n'+grid(game.misses)+'\n@CracktheEnigma '+link;
    $('#share-x').href='https://x.com/intent/post?text='+encodeURIComponent(text);
    $('#share-copy').onclick=async()=>{try{await navigator.clipboard.writeText(text);$('#share-copy').textContent='Copied ✓'}catch{$('#share-copy').textContent='Copy failed'}};}
   if(shownStage!==null&&shownStage<LAST)celebrate('ALL FOUR LOCKS OPEN','BROKEN');shownStage=s;
@@ -77,5 +97,6 @@ async function begin(){if(game.stage<0){try{const publicKey=await receiver();awa
 document.querySelectorAll('.enter').forEach(b=>b.onclick=async()=>{await begin();$('#casefile').scrollIntoView()});
 paint();
 fetch('/api/reward').then(r=>{if(!r.ok)throw Error();return r.json()}).then(showPrize).catch(()=>showPrize(null));
+winners();
 fetch('/api/run').then(r=>r.json()).then(d=>{if(game.stage===-1&&Number.isInteger(d.stage)&&d.stage>=0){game=d;shownStage=null;paint()}}).catch(()=>{}).finally(board);
 tick();setInterval(tick,1000);

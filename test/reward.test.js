@@ -1,3 +1,4 @@
+process.env.ENIGMA_TIME_FLOORS='0';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,sign} from 'node:crypto';
@@ -45,6 +46,14 @@ test('only an eligible owner wins, concurrent solves reserve one wire, network t
  const rs=await Promise.all([a.call('claim',{signature:sa}),b.call('claim',{signature:sb})]);
  assert.deepEqual(rs.map(r=>r.status).sort(),[200,409]);
  assert.equal(sent.length,1);const day=new Date().toISOString().slice(0,10);
- assert.equal((await a.call('settle',{day})).body.status,'paid');assert.equal(sent[0],sent[1]);
+ assert.equal((await a.call('settle',{day})).body.status,'paid');const won=(await a.call('winners',{},'GET')).body.winners;assert.equal(won.length,1);assert.equal(won[0].day,day);assert.equal(won[0].amount,'0.02');assert.match(won[0].wallet,/^.{4}….{4}$/);assert.ok(won[0].signature.startsWith('sig-'));assert.equal(sent[0],sent[1]);
  await b.call('settle',{day});assert.equal(sent.length,2);db.close();
+});
+
+test('several prize days can be scheduled, each with its own amount',async()=>{
+  const {schedule}=await import('../enigma/reward.mjs');
+  const env={ENIGMA_PRIZE_ZEC:'0.1',ENIGMA_REWARD_DATE:'2026-12-05',ENIGMA_REWARD_DATES:'2026-12-07=0.25, 2026-12-06,bad,2026-12-08=0,2026-12-09=abc'};
+  assert.deepEqual([...schedule(env)],[['2026-12-05','0.1'],['2026-12-06','0.1'],['2026-12-07','0.25']]);
+  const full={...env,ENIGMA_GATE_MINT:'A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS',ENIGMA_TREASURY_SECRET:'x',SOLANA_RPC_URL:'http://x'};
+  assert.equal(terms('2026-12-07',full).amount,'0.25');assert.equal(terms('2026-12-08',full),null);assert.equal(terms('2026-12-06',full).minimum,'2500000');
 });

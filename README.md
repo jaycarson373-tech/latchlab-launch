@@ -25,6 +25,7 @@ Set these server-side production variables in **Vercel → latchlab-launch → S
 | Variable | Value |
 | --- | --- |
 | ENIGMA_REWARD_DATE | Single funded day in YYYY-MM-DD, UTC |
+| ENIGMA_REWARD_DATES | Optional list of more prize days, comma separated, each optionally with its own amount: `2026-12-05,2026-12-07=0.25`. Days without an amount use ENIGMA_PRIZE_ZEC. |
 | ENIGMA_PRIZE_ZEC | Exact ZEC prize in decimal units, up to 8 decimal places |
 | ENIGMA_GATE_MINT | Qualifying token’s Solana mainnet mint |
 | SOLANA_RPC_URL | Server-side mainnet archive RPC supporting finalized account signatures and Helius getTransactionsForAddress with tokenAccounts=all |
@@ -38,3 +39,10 @@ The first player to finish and successfully prove ownership and eligibility wins
 The treasury funds each day explicitly. The holding check runs on finalized transaction boundaries. A disposable local-validator acceptance test is in `scripts/test-payout.mjs`. Start a fresh solana-test-validator on loopback port 19899 and run the script to verify both wallet balances, SPL token account creation, rejection of an ineligible wallet, and duplicate delivery recovery.
 
 Do not publish raw session records, signed pending bytes, the treasury key or private storage credentials.
+
+## Fair play, hard mode and sharing
+
+- Each lock has a minimum hand-working time (10s, 25s, 12s, 60s). Faster solves are flagged: they see their result, but stay off the leaderboard and cannot claim. Set `ENIGMA_TIME_FLOORS=0` only for local QA.
+- After lock four, hard mode runs the full machine by hand: Enigma rotors I, II, III (real wirings), reflector B and a 3-pair plugboard. It has its own leaderboard (minimum 2 minutes) and does not affect prizes.
+- Paid prizes are listed at `/api/winners` and in the Past winners section, with payout transaction links.
+- `/api/card` renders the 1200x630 preview image, and `/api/share?n=&t=&g=&h=` is the result link with its own preview card.

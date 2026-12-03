@@ -1,3 +1,4 @@
+process.env.ENIGMA_TIME_FLOORS='0';
 import {generateKeyPairSync,privateDecrypt,constants} from 'node:crypto';import test from 'node:test';import assert from 'node:assert/strict';import {makeCase,visible,commitOf,LOCKS,rotorOut,WORDS} from '../enigma/case.mjs';import {cooldown} from '../enigma/api.mjs';import {createGame} from '../enigma/server.mjs';import {mkdtempSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
 function decode(v){let key=v.packets.filter(p=>[...p.bits].reduce((n,b)=>n+Number(b),p.check)%2===0).sort((a,b)=>a.time.localeCompare(b.time)).map(p=>parseInt(p.bits,2));assert.equal(key.length,3);if(v.stage===0)return key.join('');const word=[...v.cipher].map((c,i)=>rotorOut(c,key[0]+i)).join('');if(v.stage===1)return word;if(v.stage===2)return [...word].map((c,i)=>v.rows.find(r=>r.label===c).strip[key[i%3]-1]).join('');return v.lattice.map(({u,v:b})=>{const d=((b-u.reduce((n,x,i)=>n+x*key[i],0))%29+29)%29;return d>=8&&d<=21?1:0}).join('')}
 test('500 dossiers decrypt using only the public evidence, and the sealed hash matches the revealed answers',()=>{for(let i=0;i<500;i++){const c=makeCase();const answers=[c.key.join(''),c.word,c.last,c.lattice.bits];answers.forEach((x,j)=>{const v=visible(c,j);assert.equal(v.salt,undefined);assert.equal(v.reveal,undefined);assert.equal(decode(v),x)});assert.match(c.lattice.bits,/^[01]{12}$/);assert.equal(c.packets.length,7);assert.equal(c.rows.length,8);assert.ok(WORDS.includes(c.word));const end=visible(c,LOCKS);assert.deepEqual(end.reveal.answers,answers);assert.equal(commitOf(end.reveal.salt,end.reveal.answers),end.commit)}});
@@ -29,4 +30,33 @@ test('unfinished puzzles from before the rotor update restart on a new puzzle',a
  await store.write(k,{day,issue,stage:2,attempt:0,last:0,started:1,puzzle:old},null);
  const v=(await api({path:'run',method:'GET',headers:{cookie:'enigma_run='+token},input:{}})).body;
  assert.equal(v.stage,0);assert.notEqual(v.id,old.id);
+});
+test('solves faster than a person can work by hand are flagged and kept off the leaderboard',async()=>{
+ const {DatabaseSync}=await import('node:sqlite');const {sqliteStore}=await import('../enigma/store.mjs');const {makeApi,FLOORS}=await import('../enigma/api.mjs');
+ const store=sqliteStore(new DatabaseSync(':memory:')),api=makeApi(store,undefined,()=>null,{floors:FLOORS});
+ const kp=generateKeyPairSync('rsa',{modulusLength:2048});let cookie;
+ const call=(path,input,method='POST')=>api({path,method,headers:{host:'t',cookie,'content-type':'application/json'},input},c=>{cookie=c.split(';')[0]});
+ let v=(await call('run',{publicKey:kp.publicKey.export({format:'jwk'})})).body;
+ for(let stage=0;stage<LOCKS;stage++)v=(await call('answer',{stage,answer:decode(v)})).body;
+ assert.equal(v.stage,LOCKS);assert.equal(v.flagged,true);
+ const board=(await call('board',{},'GET')).body;assert.equal(board.solved,0);
+});
+test('hard mode: the full machine is its own inverse and never maps a letter to itself',async()=>{
+ const {makeHard,machine}=await import('../enigma/case.mjs');
+ for(let n=0;n<300;n++){const h=makeHard();assert.equal([...h.cipher].map((c,i)=>machine(h,c,i)).join(''),h.word);
+  for(const [i,ch] of [...h.word].entries())assert.notEqual(h.cipher[i],ch);}
+});
+test('hard mode opens after lock four, checks the word and has its own leaderboard',async()=>{
+ const {DatabaseSync}=await import('node:sqlite');const {sqliteStore}=await import('../enigma/store.mjs');const {makeApi}=await import('../enigma/api.mjs');const {machine}=await import('../enigma/case.mjs');
+ const store=sqliteStore(new DatabaseSync(':memory:')),api=makeApi(store,undefined,()=>null,{floors:[0,0,0,0],hardFloor:0});
+ const kp=generateKeyPairSync('rsa',{modulusLength:2048});let cookie;
+ const call=(path,input,method='POST')=>api({path,method,headers:{host:'t',cookie,'content-type':'application/json'},input},c=>{cookie=c.split(';')[0]});
+ let v=(await call('run',{publicKey:kp.publicKey.export({format:'jwk'})})).body;
+ assert.equal((await call('hard',{answer:'X'})).status,409);
+ for(let stage=0;stage<LOCKS;stage++)v=(await call('answer',{stage,answer:decode(v)})).body;
+ assert.ok(v.hard&&v.hard.cipher.length===5&&!v.hard.solved);assert.equal(v.hard.word,undefined);
+ assert.equal((await call('hard',{answer:'WRONG'})).status,422);
+ const word=[...v.hard.cipher].map((c,i)=>machine(v.hard,c,i)).join('');
+ const done=(await call('hard',{answer:word.toLowerCase()})).body;assert.equal(done.hard.solved,true);assert.equal(done.hard.word,word);
+ const b=(await call('board',{},'GET')).body;assert.equal(b.hardSolved,1);assert.equal(b.hard.length,1);assert.equal(b.solved,1);
 });

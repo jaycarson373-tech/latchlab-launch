@@ -21,12 +21,22 @@ export function verifyWallet(wallet, message, signature) {
   } catch {return false;}
 }
 // A funded edition is an explicit one-day commitment. Empty configuration runs the public practice edition.
+// Prize days. ENIGMA_REWARD_DATE (one day, amount ENIGMA_PRIZE_ZEC) and/or
+// ENIGMA_REWARD_DATES: "2026-12-05,2026-12-06=0.2,2026-12-07" (amount defaults to ENIGMA_PRIZE_ZEC).
+const zec=a=>typeof a==='string'&&/^\d+(\.\d{1,8})?$/.test(a)&&/[1-9]/.test(a);
+export function schedule(env=process.env) {
+  const out=new Map(),fallback=env.ENIGMA_PRIZE_ZEC?.trim();
+  const add=(d,a)=>{if(/^\d{4}-\d{2}-\d{2}$/.test(d||'')&&zec(a))out.set(d,a);};
+  if(env.ENIGMA_REWARD_DATE)add(env.ENIGMA_REWARD_DATE.trim(),fallback);
+  for(const part of (env.ENIGMA_REWARD_DATES||'').split(/[\s,]+/).filter(Boolean)){const [d,a]=part.split('=');add(d,a?.trim()||fallback);}
+  return new Map([...out].sort(([a],[b])=>a.localeCompare(b)));
+}
 export function terms(day, env=process.env) {
-  if (env.ENIGMA_REWARD_DATE!==day || !env.ENIGMA_GATE_MINT ||
-      !env.ENIGMA_PRIZE_ZEC || !env.ENIGMA_TREASURY_SECRET || !env.SOLANA_RPC_URL) return null;
+  const amount=schedule(env).get(day);
+  if (!amount || !env.ENIGMA_GATE_MINT || !env.ENIGMA_TREASURY_SECRET || !env.SOLANA_RPC_URL) return null;
   const mint=new PublicKey(env.ENIGMA_GATE_MINT).toBase58();
-  if (units(env.ENIGMA_PRIZE_ZEC,8)<=0n) throw Error('Invalid prize');
-  return {day,mint,minimum:holdingRule.minimum,amount:env.ENIGMA_PRIZE_ZEC,policy:'continuous',holdSeconds:holdingRule.seconds};
+  if (units(amount,8)<=0n) throw Error('Invalid prize');
+  return {day,mint,minimum:holdingRule.minimum,amount,policy:'continuous',holdSeconds:holdingRule.seconds};
 }
 function treasury(){
   const secret=process.env.ENIGMA_TREASURY_SECRET.trim();

@@ -63,3 +63,15 @@ table.wiring{table-layout:fixed;font-size:12px}table.wiring th{width:38px;font-s
 .folio table.wiring tbody tr{cursor:default}.folio table.wiring tbody tr:hover{background:transparent}
 @media(max-width:1000px){.timeline{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){.timeline{grid-template-columns:1fr}#machine{inset:40px 10px 40px}.exhibit{height:300px}table.wiring{font-size:10px}table.wiring th{width:26px}.ciphertext span{min-width:40px;padding:6px 7px}.ciphertext b{font-size:24px}}
+.mast nav{align-items:center}.x-link{display:grid!important;place-items:center;width:30px;height:30px;border:1px solid #78786d;border-radius:5px;transition:background .15s,border-color .15s}.x-link svg{width:14px;height:14px;fill:var(--paper)}.x-link:hover{background:var(--paper);border-color:var(--paper)}.x-link:hover svg{fill:var(--dark)}
+.calendar{list-style:none;padding:0;margin:0 0 16px;display:flex;flex-wrap:wrap;gap:8px}.calendar li{border:1px solid var(--line);padding:6px 10px;font:12px var(--mono);color:var(--muted)}.calendar b{color:var(--accent)}
+.winners{display:grid;grid-template-columns:1fr 1fr;gap:7%;align-items:start;border-top:1px solid var(--line);padding:44px 0;scroll-margin-top:24px}.winners h2{font:400 clamp(37px,4.4vw,70px)/1.04 var(--type);margin:18px 0}.winners h2 em{color:#e8bf67;font-style:normal}
+#winner-list{list-style:none;margin:0;padding:0;font:14px var(--mono)}#winner-list li{display:grid;grid-template-columns:110px 1fr auto;gap:10px;border-top:1px solid var(--line);padding:11px 0;color:#c9c7b8}#winner-list b{color:var(--accent)}#winner-list a{color:var(--accent)}#winner-list li.empty{display:block;color:#999b91}
+.boards{display:grid;grid-template-columns:1fr 1fr;gap:28px}#hard-list{list-style:none;margin:0;padding:0;font:14px var(--mono)}#hard-list li{display:grid;grid-template-columns:44px 1fr auto;gap:10px;border-top:1px solid var(--line);padding:11px 0;color:#c9c7b8}#hard-list li b{color:var(--accent)}#hard-list li.you{color:var(--accent)}#hard-list li.empty{display:block;color:#999b91}
+.board{grid-template-columns:.8fr 1.2fr}
+.note.warn{background:#f0d2c2;color:#7a2a10}
+.hard{margin:18px 0;border:2px solid #25291f;padding:12px 14px;background:#f2ede0}.hard summary{font:700 15px var(--type);cursor:pointer}.hard p{font-size:14px!important}.hard h4{font:700 18px var(--type);margin:0 0 4px}.hard.done{border-color:#2f6b2a}
+.keysheet{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.keysheet div{background:#25291f;color:#f2eddf;padding:8px 10px}.keysheet small{display:block;color:var(--accent);font:600 10px var(--mono);letter-spacing:.1em}.keysheet b{font:700 18px var(--type);letter-spacing:.08em}
+table.offsets td,table.offsets th{text-align:center}.hard table.wiring{margin:10px 0}
+#hard-entry label{font-size:13px;font-weight:700}#hard-entry>div{display:flex;gap:7px;margin-top:5px}
+@media(max-width:720px){.winners,.boards,.board{grid-template-columns:1fr;gap:16px}#winner-list li{grid-template-columns:1fr auto}#winner-list li span{grid-column:1/-1;order:3}.mast nav a.x-link{display:grid!important}}

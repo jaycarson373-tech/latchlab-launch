@@ -3,13 +3,17 @@ const el=s=>document.querySelector(s);
 export function showPrize(reward){
   const terms=reward?.terms, paid=reward?.status==='paid';
   const planned=!terms&&reward?.plannedPrizeZec;
+  const when=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
   const title=el('#bounty-title');title.replaceChildren();
   if(terms||planned){const em=document.createElement('em');em.textContent=(terms?.amount||planned)+' ZEC';title.append(terms?'Today’s prize':'Next prize',document.createElement('br'),em);}
   else{const em=document.createElement('em');em.textContent='prize.';title.append('Today’s',document.createElement('br'),em);}
   const word={open:'OPEN',pending:'BEING PAID',paid:'WON',review:'CLAIMED',closed:'CLOSED'}[reward?.status]||'';
-  el('#round-status').textContent=terms?'TODAY: '+terms.amount+' ZEC PRIZE · '+word:planned?'TODAY: PRACTICE · '+planned+' ZEC PRIZE COMING':reward?'TODAY: PRACTICE ROUND':'CHECKING TODAY…';
+  el('#round-status').textContent=terms?'TODAY: '+terms.amount+' ZEC PRIZE · '+word:planned?'TODAY: PRACTICE · NEXT PRIZE '+planned+' ZEC'+(reward.plannedDate?' ON '+when(reward.plannedDate).toUpperCase():''):reward?'TODAY: PRACTICE ROUND':'CHECKING TODAY…';
   el('#edition').textContent=terms?terms.amount+' ZEC · '+word:planned?'PLANNED PRIZE · '+planned+' ZEC':reward?'NO PRIZE TODAY · PRACTICE ROUND':'Prize status unavailable';
-  el('#prize-terms').textContent=terms?({open:'Up for grabs. The first verified claim today wins '+terms.amount+' ZEC.',pending:'Someone has claimed it. The payout is confirming on Solana.',paid:'Today’s prize has been won and paid.',review:'Today’s prize has been claimed.',closed:'This prize closed without a winner.'}[reward.status]||''):planned?'The first prize puzzle pays '+planned+' ZEC to one winner. Until it opens, play for practice and the leaderboard.':reward?'You can still play for fun and the leaderboard. On prize days, the ZEC amount shows here and at the top of the page.':'Couldn’t load today’s prize. Try again in a moment.';
+  el('#prize-terms').textContent=terms?({open:'Up for grabs. The first verified claim today wins '+terms.amount+' ZEC.',pending:'Someone has claimed it. The payout is confirming on Solana.',paid:'Today’s prize has been won and paid.',review:'Today’s prize has been claimed.',closed:'This prize closed without a winner.'}[reward.status]||''):planned?(reward.plannedDate?'The next prize puzzle opens '+when(reward.plannedDate)+' at 00:00 UTC and pays '+planned+' ZEC to one winner. ':'The first prize puzzle pays '+planned+' ZEC to one winner. ')+'Until then, play for practice and the leaderboard.':reward?'You can still play for fun and the leaderboard. On prize days, the ZEC amount shows here and at the top of the page.':'Couldn’t load today’s prize. Try again in a moment.';
+  const cal=el('#calendar');cal.replaceChildren();
+  for(const u of reward?.upcoming||[]){const li=document.createElement('li');const d=document.createElement('b');d.textContent=when(u.day);li.append(d,' · '+u.amount+' ZEC');cal.append(li);}
+  el('#calendar-box').hidden=!(reward?.upcoming||[]).length;
   el('#mint-info').textContent='';
   const mint=reward?.mint;
   if(mint&&/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)){
