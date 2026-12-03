@@ -8,6 +8,12 @@
 - `/api/board` lists today's ten fastest solves by anonymous operator tag and time.
 - When `ENIGMA_GATE_MINT` is set, the prize desk shows the contract and a Jupiter buy link, including on practice editions. Google Quantum AI and NIST field notes explain the real research behind the theme.
 
+## First bounty handoff
+
+The first funded puzzle pays one winner **0.1 bridged ZEC on Solana**. The wallet must have held at least 2,500,000 ENIGMA throughout the preceding 30 minutes. The prize desk reads the planned amount from the production variable `ENIGMA_PRIZE_ZEC`. Paid claims open only for the configured date after treasury and archive checks pass. The owner will supply the official mint at launch.
+
+For puzzle changes, start in `enigma/case.mjs` and `src/room.js`. Check the matching stage and recovery tests before pushing. For payout changes, the claim reservation and exact signed transfer are in `enigma/api.mjs` and `enigma/reward.mjs`. Run `npm test` and `npm run build` before deployment.
+
 ## Hosting
 
 The existing latchlab-launch Vercel project hosts the Vite frontend and Node API. A private Vercel Blob store contains the daily dossier, hashed session identifiers and claim journal. Conditional writes elect one claimant. The local Node 24 server uses SQLite with the same API and compare-and-swap operations. For local play run `npm ci && npm run dev`. Run `npm test` for puzzle, persistence and claim tests. For browser QA start an isolated server on port 4482 and run `npm run test:e2e` with Chrome installed.
