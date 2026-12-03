@@ -6,7 +6,11 @@ export function showPrize(reward){
   el('#edition').textContent=terms?terms.amount+' ZEC · '+reward.status.toUpperCase():reward?'PRACTICE EDITION':'Prize status unavailable';
   el('#prize-terms').textContent=terms?'Hold at least 2,500,000 ENIGMA for the 30 minutes leading up to your claim. A dip below that balance restarts the clock. Claims close at 00:00 UTC after '+terms.day+'.':reward?'Today’s case is open for practice. Crack it to recover a private dispatch. Funded editions require 2,500,000 ENIGMA held continuously for 30 minutes before claiming.':'Try again in a moment.';
   el('#mint-info').textContent='';
-  if(terms){const a=document.createElement('a');a.href='https://explorer.solana.com/address/'+terms.mint;a.textContent='Qualifying mint · '+terms.mint;a.target='_blank';a.rel='noreferrer';el('#mint-info').append(a);}
+  const mint=reward?.mint;
+  if(mint&&/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)){
+    const link=(href,text)=>{const a=document.createElement('a');a.href=href;a.textContent=text;a.target='_blank';a.rel='noreferrer';return a;};
+    el('#mint-info').append(link('https://explorer.solana.com/address/'+mint,'ENIGMA contract · '+mint),document.createElement('br'),link('https://jup.ag/swap/SOL-'+mint,'Buy ENIGMA on Jupiter ↗'));
+  }
   el('#receipt').hidden=!paid;if(paid)el('#receipt').href='https://explorer.solana.com/tx/'+reward.signature;
 }
 export async function requestJson(path,data) {

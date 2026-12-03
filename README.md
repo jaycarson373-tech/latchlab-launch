@@ -1,6 +1,12 @@
 # Enigma
 
-[Play on Latchlab](https://latchlab-launch.vercel.app). A daily three-stage cipher hunt. Data parity reconstructs a dial code, the dial reverses a rotor transcript, and the rotor word orders a paper-strip extraction. Each successful player receives a letter encrypted to their browser. Google Quantum AI and NIST field notes explain the real research behind the theme.
+[Play on Latchlab](https://latchlab-launch.vercel.app). A daily four-lock cipher hunt. Data parity reconstructs a dial code, the dial reverses a rotor transcript, the rotor word orders a paper-strip extraction, and the dial digits decrypt an eight-bit Learning With Errors message (the lattice problem behind ML-KEM, FIPS 203) by hand. Each successful player receives a letter encrypted to their browser.
+
+- Every run gets its own dossier, so answers cannot be shared. The first-solver and claim rules still apply per edition.
+- Each dossier shows a SHA-256 seal of its four answers when it opens. After the last lock the salt and answers are revealed and the browser checks the seal.
+- Three free misses per lock, then waits of 4, 8, 16 seconds and so on, capped at two minutes.
+- `/api/board` lists today's ten fastest solves by anonymous operator tag and time.
+- When `ENIGMA_GATE_MINT` is set, the prize desk shows the contract and a Jupiter buy link, including on practice editions. Google Quantum AI and NIST field notes explain the real research behind the theme.
 
 ## Hosting
 

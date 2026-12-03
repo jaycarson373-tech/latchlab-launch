@@ -30,7 +30,9 @@ test('only an eligible owner wins, concurrent solves reserve one wire, network t
    const word=[...g.cipher].map((v,i)=>String.fromCharCode(65+(v.charCodeAt(0)-65-key[i%3]+26)%26)).join('');
    g=(await call('answer',{stage:1,answer:word})).body;
    const last=[...word].map((l,i)=>g.rows.find(r=>r.label===l).strip[key[i%3]-1]).join('');
-   assert.equal((await call('answer',{stage:2,answer:last})).body.stage,3);
+   g=(await call('answer',{stage:2,answer:last})).body;
+   const bits=g.lattice.map(({u,v})=>{const d=((v-u.reduce((n,x,i)=>n+x*key[i],0))%29+29)%29;return d>=8&&d<=21?1:0}).join('');
+   assert.equal((await call('answer',{stage:3,answer:bits})).body.stage,4);
    const proof=async()=>{const res=await call('challenge',{wallet});return bs58.encode(sign(null,Buffer.from(res.body.message),kp.privateKey));};
    return {call,proof};
  }

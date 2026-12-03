@@ -5,3 +5,9 @@
 .prizes h2 em{color:#e8bf67;font-style:normal}.claim-area button{margin:4px}.exhibit{border-radius:0 30px 0 0}.exhibit:after{content:"";position:absolute;pointer-events:none;bottom:0;left:0;right:0;height:5px;background:repeating-linear-gradient(90deg,#bb9b59 0 1px,transparent 1px 14px);opacity:.65}.folio{background:#ece8db}.reward-link{color:#efc45d}.prizes details{margin-bottom:12px}#mint-info{overflow-wrap:anywhere}#receipt{color:#eac25c}#receipt[hidden]{display:none}.prizes{scroll-margin-top:24px}
 
 .phase{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+
+.seal{font:600 10px/1.5 var(--mono);letter-spacing:.08em;color:#6b5f45;margin-top:8px;overflow-wrap:anywhere}.seal-check{font:12px/1.5 var(--mono);color:#3d5a2c;overflow-wrap:anywhere}.solve-time{font:700 13px var(--mono);color:#894626}
+table.lattice td,table.lattice th{text-align:right}table.lattice td:first-child,table.lattice th:first-child{text-align:left;color:#7a7060}
+.board{display:grid;grid-template-columns:1fr 1fr;gap:7%;align-items:start;border-top:1px solid var(--line);padding:44px 0;scroll-margin-top:24px}.board h2{font:400 clamp(37px,4.4vw,70px)/1.04 Georgia,serif;letter-spacing:-.055em;margin:18px 0}.board h2 em{color:#e8bf67;font-style:normal}.board p{color:var(--muted)}
+#board-list{list-style:none;margin:0;padding:0;font:14px var(--mono)}#board-list li{display:grid;grid-template-columns:44px 1fr auto;gap:10px;border-top:1px solid var(--line);padding:11px 0;color:#c9c7b8}#board-list li b{color:var(--accent)}#board-list li.you{color:var(--accent)}#board-list li.empty{display:block;color:#999b91}
+@media(max-width:720px){.board{grid-template-columns:1fr;gap:10px}.mast nav a:nth-child(2){display:none}}

@@ -1,7 +1,8 @@
 import {createHash,randomBytes,createPublicKey,publicEncrypt,constants} from 'node:crypto';
-import {makeCase,visible,fits} from './case.mjs';
+import {makeCase,visible,fits,LOCKS} from './case.mjs';
 import {holdingRule} from './holding.mjs';
 import {chain,terms,verifyWallet} from './reward.mjs';
+import {PublicKey} from '@solana/web3.js';
 
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const id=()=>randomBytes(32).toString('hex');
@@ -9,17 +10,22 @@ const today=()=>new Date().toISOString().slice(0,10);
 const fail=(code,message)=>{throw Object.assign(Error(message),{code});};
 const later=()=>fail(409,'Another update arrived. Reload the case and try again.');
 const issueKey=(day,paid)=>'issues/'+day+(paid?'-prize':'-practice');
+const closesAt=()=>{const d=new Date();d.setUTCHours(24,0,0,0);return d.toISOString();};
+// Escalating wait after three misses: 4s, 8s, 16s ... capped at 2 minutes. Guessing costs more than solving.
+export const cooldown=attempt=>attempt<3?0:Math.min(120000,4000*2**(attempt-3));
+function gateMint(env=process.env){try{return env.ENIGMA_GATE_MINT?new PublicKey(env.ENIGMA_GATE_MINT).toBase58():null;}catch{return null;}}
 export function makeApi(store, payments=chain, policy=terms) {
   async function issue(day) {
     const t=policy(day), key=issueKey(day,!!t);
     let row=await store.read(key);
-    if(!row){if(t)await payments.ready(t);await store.write(key,{puzzle:makeCase(),terms:t,first:null,claim:null},null);row=await store.read(key);}
+    if(!row){if(t)await payments.ready(t);await store.write(key,{terms:t,first:null,claim:null},null);row=await store.read(key);}
     if(!row)throw Error('Case file missing');
     return {key,...row};
   }
   function publicPrize(i){
     const t=i.terms, c=i.claim;
     return {eligibility:holdingRule,mode:t?'prize':'practice',terms:t,status:c?.status|| (t?(t.day<today()?'closed':'open'):'practice'),
+      mint:t?.mint||gateMint(),closesAt:closesAt(),
       ...(c?.status==='paid'?{signature:c.sig}:{})};
   }
   async function settle(key) {
@@ -28,11 +34,22 @@ export function makeApi(store, payments=chain, policy=terms) {
     const status=await payments.settle(c);
     if(status!==c.status){c.status=status;await store.write(key,row.value,row.version);}
   }
+  const boardKey=issue=>'boards/'+issue.slice(7);
+  // Public solve board: anonymous tag (a slice of the hashed session id) and time only.
+  async function record(issueKey,tag,ms){
+    for(let n=0;n<8;n++){
+      const row=await store.read(boardKey(issueKey)),b=row?.value||{solved:0,top:[]};
+      if(b.top.some(x=>x.tag===tag))return;
+      const top=[...b.top,{tag,ms}].sort((x,y)=>x.ms-y.ms).slice(0,10);
+      if(await store.write(boardKey(issueKey),{solved:b.solved+1,top},row?.version||null))return;
+    }
+  }
   async function handle({path,method,headers,input},setCookie){
     if(method==='POST'&&(headers['sec-fetch-site']==='cross-site'||(headers.origin&&new URL(headers.origin).host!==headers.host)))fail(403,'Open Enigma directly.');
     if(method==='POST'&&!headers['content-type']?.startsWith('application/json'))fail(415,'JSON required.');
     const day=today();
     if(path==='reward'&&method==='GET')return publicPrize((await issue(day)).value);
+    if(path==='board'&&method==='GET'){const i=await issue(day),b=(await store.read(boardKey(i.key)))?.value;return {day,solved:b?.solved||0,top:b?.top||[]};}
     // Daily scoped recovery. Anyone can rebroadcast only the original, committed transaction.
     if(path==='settle'&&method==='POST'){
       const date=input?.day;if(!/^\d{4}-\d{2}-\d{2}$/.test(date||''))fail(400,'Choose a valid case date.');
@@ -41,37 +58,45 @@ export function makeApi(store, payments=chain, policy=terms) {
     }
     const token=(headers.cookie||'').match(/(?:^|; *)enigma_run=([0-9a-f]{64})(?:;|$)/)?.[1];
     let k=token?'runs/'+hash(token):null, row=k?await store.read(k):null;
-    if(path==='next'&&method==='POST'){if(!row||!(row.value.stage===3&&row.value.day<day||row.value.issue.endsWith('-practice')&&policy(day)))fail(409,'The next edition opens at midnight UTC.');path='run';row=null;}
+    if(path==='next'&&method==='POST'){if(!row||!(row.value.stage===LOCKS&&row.value.day<day||row.value.issue.endsWith('-practice')&&policy(day)))fail(409,'The next edition opens at midnight UTC.');path='run';row=null;}
     if(path==='run'&&method==='POST'&&!row){
       let publicKey;try{const j=input?.publicKey;if(j.kty!=='RSA'||j.e!=='AQAB'||!/^[A-Za-z0-9_-]{342}$/.test(j.n))throw Error();publicKey={kty:'RSA',e:j.e,n:j.n};if(createPublicKey({key:publicKey,format:'jwk'}).asymmetricKeyDetails.modulusLength!==2048)throw Error();}catch{fail(400,'A device public key is required.');}
       const i=await issue(day),session=id();k='runs/'+hash(session);
-      if(!await store.write(k,{day,issue:i.key,stage:0,attempt:0,last:0,publicKey},null))later();
+      if(!await store.write(k,{day,issue:i.key,stage:0,attempt:0,last:0,started:Date.now(),publicKey,puzzle:makeCase()},null))later();
       setCookie('enigma_run='+session+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800'+(process.env.VERCEL||process.env.COOKIE_SECURE==='1'?'; Secure':''));
       row=await store.read(k);
     }
     if(!row){if(path==='run'&&method==='GET')return {stage:-1};fail(401,'Start a case first.');}
     const r=row.value, i=await store.read(r.issue);if(!i)throw Error('Missing case');
-    const c=i.value.puzzle;
-    const view=()=>({...visible({...c,envelope:r.envelope},r.stage),day:r.day,newDay:r.stage===3&&r.day<day,upgrade:r.issue.endsWith('-practice')&&!!policy(day),
-      first:r.stage===3&&i.value.first===k,reward:publicPrize(i.value),claimedByYou:i.value.claim?.run===k});
-    const save=async()=>{if(!await store.write(k,r,row.version))later();};
+    const save=async()=>{if(!await store.write(k,r,row.version))later();row=await store.read(k);};
+    // Every player gets their own dossier, so answers cannot be passed around. Runs from the
+    // shared-dossier era keep a finished letter, or restart on a fresh personal dossier.
+    if(!r.puzzle){if(r.stage>=3){r.stage=LOCKS;r.puzzle={...i.value.puzzle,legacy:true};}else{Object.assign(r,{puzzle:makeCase(),stage:0,attempt:0,started:Date.now()});}await save();}
+    const c=r.puzzle;
+    const view=()=>({...(c.legacy?{id:c.id,stage:r.stage,packets:c.packets,envelope:r.envelope}:visible({...c,envelope:r.envelope},r.stage)),day:r.day,newDay:r.stage===LOCKS&&r.day<day,upgrade:r.issue.endsWith('-practice')&&!!policy(day),
+      first:r.stage===LOCKS&&i.value.first===k,reward:publicPrize(i.value),claimedByYou:i.value.claim?.run===k,
+      ...(r.solveMs?{solveMs:r.solveMs}:{}),tag:hash(k).slice(0,6).toUpperCase(),...(r.stage<LOCKS&&r.attempt>=3?{waitMs:Math.max(0,cooldown(r.attempt)-(Date.now()-r.last))}:{})});
     if(path==='run'&&['GET','POST'].includes(method))return view();
     if(path==='answer'&&method==='POST'){
-      const stage=r.stage;if(stage===3||input?.stage!==stage)fail(409,'This lock has moved. Reload the case.');
+      const stage=r.stage;if(stage===LOCKS||input?.stage!==stage)fail(409,'This lock has moved. Reload the case.');
       if(typeof input.answer!=='string'||input.answer.length>64)fail(400,'Enter a short answer.');
-      if(r.attempt>=3&&Date.now()-r.last<3500)fail(429,'Let the dial settle for four seconds.');
+      const wait=cooldown(r.attempt)-(Date.now()-r.last);
+      if(wait>0)fail(429,'Too many misses. The dial unlocks in '+Math.ceil(wait/1000)+' seconds.');
       r.last=Date.now();if(!fits(c,stage,input.answer)){r.attempt++;await save();fail(422,'Lock held. Check the evidence and try again.');}
       r.stage++;r.attempt=0;
-      if(r.stage===3){
+      if(r.stage===LOCKS){
+        r.solveMs=Date.now()-(r.started||Date.now());
         if(!i.value.first){const changed=await store.write(r.issue,{...i.value,first:k},i.version);
           i.value=(await store.read(r.issue)).value;if(!changed&&!i.value.first)later();}
         const letter=(i.value.first===k?'First operator through. ':'Message recovered. ')+'The receiver is buried below the east stairs. Bring the log marked '+randomBytes(5).toString('hex').toUpperCase()+'.';
         r.envelope=publicEncrypt({key:createPublicKey({key:r.publicKey,format:'jwk'}),padding:constants.RSA_PKCS1_OAEP_PADDING,oaepHash:'sha256'},Buffer.from(letter)).toString('base64');
       }
-      await save();return view();
+      await save();
+      if(r.stage===LOCKS)await record(r.issue,hash(k).slice(0,6).toUpperCase(),r.solveMs).catch(()=>{});
+      return view();
     }
     if(!['challenge','claim'].includes(path)||method!=='POST')fail(404,'Unknown route.');
-    if(!i.value.terms||r.stage!==3||r.day!==day)fail(403,'Claims require a solved, funded edition on its opening day.');
+    if(!i.value.terms||r.stage!==LOCKS||r.day!==day)fail(403,'Claims require a solved, funded edition on its opening day.');
     if(i.value.claim)fail(409,'The prize has already been reserved.');
     if(path==='challenge'){
       if(typeof input.wallet!=='string'||!(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/).test(input.wallet))fail(400,'Connect a valid Solana address.');
