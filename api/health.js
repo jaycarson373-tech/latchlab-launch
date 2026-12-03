@@ -19,9 +19,11 @@ export default async function handler(req,res){
     const c=new Connection(env.SOLANA_RPC_URL,'finalized');
     const genesis=await tryIt(()=>c.getGenesisHash());
     out.rpc={reachable:!!genesis,mainnet:genesis===MAINNET};
-    if(treasury&&genesis){
-      const page=await tryIt(()=>readHistoryPage(c.rpcEndpoint,treasury.toBase58(),{transactionDetails:'full',commitment:'finalized',limit:1,sortOrder:'desc',maxSupportedTransactionVersion:archiveTransactionVersion,filters:{tokenAccounts:'all'}}));
+    if(out.rpc.mainnet){
+      const page=await tryIt(()=>readHistoryPage(c.rpcEndpoint,(treasury||ZEC).toBase58(),{transactionDetails:'full',commitment:'finalized',limit:1,sortOrder:'desc',maxSupportedTransactionVersion:archiveTransactionVersion,filters:{tokenAccounts:'all'}}));
       out.rpc.holdingHistory=!!(page&&Array.isArray(page.data)&&Object.hasOwn(page,'paginationToken'));
+    }
+    if(treasury&&out.rpc.mainnet){
       out.treasury.sol=await tryIt(async()=>(await c.getBalance(treasury,'finalized'))/1e9);
       out.treasury.zec=await tryIt(async()=>Number((await c.getTokenAccountBalance(getAssociatedTokenAddressSync(ZEC,treasury),'finalized')).value.uiAmountString))??0;
     }
