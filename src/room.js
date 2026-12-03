@@ -41,4 +41,4 @@ fetch('/api/reward').then(r=>{if(!r.ok)throw Error();return r.json()}).then(show
 fetch('/api/run').then(r=>r.json()).then(d=>{if(game.stage===-1&&Number.isInteger(d.stage)&&d.stage>=0){game=d;paint()}}).catch(()=>{}).finally(board);
 tick();setInterval(tick,1000);
 import('./scene.js').then(({createScene})=>{let angle=0;scene=createScene($('#safe'),step=>{angle+=step;scene.update(angle,game.stage===LAST,false)});scene.update(0,game.stage===LAST,false);$('#fallback').hidden=true}).catch(()=>{});
-const cinema=$('#cinema'),video=cinema.querySelector('video');document.querySelectorAll('.watch').forEach(b=>b.onclick=()=>{cinema.showModal();video.currentTime=0;video.play().catch(()=>{})});cinema.addEventListener('close',()=>video.pause());
+
